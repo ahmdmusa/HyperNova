@@ -16,10 +16,9 @@ module.exports = function registerTier1(harness) {
   // Feature 1: Taskbar Z-Order Win32 Topmost Behavior (R1)
   // =========================================================================
   harness.describe('Tier 1: Feature 1 — Taskbar Z-Order Win32 Topmost Behavior', () => {
-    harness.test('TC-T1-F1-01: Window Creation & DummyParent Topmost Initialization', () => {
+    harness.test('TC-T1-F1-01: Window Creation & Topmost Initialization', () => {
       const novaJs = fs.readFileSync(path.join(ROOT_DIR, 'nova.js'), 'utf8');
-      harness.assertMatch(novaJs, /dummyParent\s*=\s*new\s*BrowserWindow/, 'dummyParent must be created');
-      harness.assertMatch(novaJs, /dummyParent\.setAlwaysOnTop\(\s*true\s*,\s*['"]screen-saver['"]\s*\)/, 'dummyParent must be set to screen-saver topmost');
+      harness.assertMatch(novaJs, /win\s*=\s*new\s*BrowserWindow/, 'main window must be created');
       harness.assertMatch(novaJs, /win\.setAlwaysOnTop\(\s*true\s*,\s*['"]screen-saver['"]\s*\)/, 'main window must be set to screen-saver topmost');
       harness.assertMatch(novaJs, /readBigInt64LE\(0\)\.toString\(\)/, 'Must extract 64-bit native HWND for helper');
     });

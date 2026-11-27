@@ -67,15 +67,16 @@
     </svg>`
   };
 
-  // --- 1. DATASET: 10 FAMOUS RECITERS (EGYPT & ISLAMIC WORLD) ---
+  // --- 1. DATASET: 10 FAMOUS RECITERS (EGYPT & ISLAMIC WORLD · LOW-DATA OPTIMIZED) ---
   const QURAN_RECITERS = [
     {
       id: 'husary',
       name: 'محمود خليل الحصري',
       shortName: 'الحصري (مرتل)',
       country: 'مصر',
-      style: 'مرتل • 128kbps',
-      subfolder: 'Husary_128kbps',
+      style: 'مرتل • 64kbps موفّر للباقة',
+      subfolder: 'Husary_64kbps',
+      fallbackSubfolder: 'Husary_128kbps',
       radioUrl: 'https://backup.qurango.net/radio/mahmoud_khalil_alhussary'
     },
     {
@@ -83,7 +84,7 @@
       name: 'محمد صديق المنشاوي',
       shortName: 'المنشاوي (مرتل)',
       country: 'مصر',
-      style: 'مرتل • 128kbps',
+      style: 'مرتل • 64kbps موفّر للباقة',
       subfolder: 'Minshawy_Murattal_128kbps',
       radioUrl: 'https://backup.qurango.net/radio/mohammed_siddiq_alminshawi'
     },
@@ -92,8 +93,9 @@
       name: 'عبد الباسط عبد الصمد',
       shortName: 'عبد الباسط (مرتل)',
       country: 'مصر',
-      style: 'مرتل • 192kbps',
-      subfolder: 'Abdul_Basit_Murattal_192kbps',
+      style: 'مرتل • 64kbps موفّر للباقة',
+      subfolder: 'Abdul_Basit_Murattal_64kbps',
+      fallbackSubfolder: 'Abdul_Basit_Murattal_192kbps',
       radioUrl: 'https://backup.qurango.net/radio/abdulbasit_abdulsamad'
     },
     {
@@ -101,7 +103,7 @@
       name: 'محمود علي البنا',
       shortName: 'محمود علي البنا',
       country: 'مصر',
-      style: 'مرتل • 32kbps',
+      style: 'مرتل • 32kbps موفّر جداً',
       subfolder: 'mahmoud_ali_al_banna_32kbps',
       radioUrl: 'https://backup.qurango.net/radio/mahmoud_ali__albanna'
     },
@@ -110,7 +112,7 @@
       name: 'عبد الباسط عبد الصمد (مجود)',
       shortName: 'عبد الباسط (مجود)',
       country: 'مصر',
-      style: 'مجود • 128kbps',
+      style: 'مجود • 64kbps موفّر للباقة',
       subfolder: 'Abdul_Basit_Mujawwad_128kbps',
       radioUrl: 'https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad'
     },
@@ -119,7 +121,7 @@
       name: 'مصطفى إسماعيل',
       shortName: 'مصطفى إسماعيل',
       country: 'مصر',
-      style: 'مرتل • 128kbps',
+      style: 'مرتل • 48kbps موفّر للباقة',
       subfolder: 'Mustafa_Ismail_48kbps',
       radioUrl: 'https://backup.qurango.net/radio/mustafa_ismail'
     },
@@ -128,8 +130,9 @@
       name: 'محمد محمود الطبلاوي',
       shortName: 'الطبلاوي',
       country: 'مصر',
-      style: 'مرتل • 128kbps',
-      subfolder: 'Mohammad_al_Tablaway_128kbps',
+      style: 'مرتل • 64kbps موفّر للباقة',
+      subfolder: 'Mohammad_al_Tablaway_64kbps',
+      fallbackSubfolder: 'Mohammad_al_Tablaway_128kbps',
       radioUrl: 'https://backup.qurango.net/radio/tarateel'
     },
     {
@@ -137,8 +140,9 @@
       name: 'عبد الرحمن السديس',
       shortName: 'السديس (الحرم)',
       country: 'السعودية',
-      style: 'مرتل • 192kbps',
-      subfolder: 'Abdurrahmaan_As-Sudais_192kbps',
+      style: 'مرتل • 64kbps موفّر للباقة',
+      subfolder: 'Abdurrahmaan_As-Sudais_64kbps',
+      fallbackSubfolder: 'Abdurrahmaan_As-Sudais_192kbps',
       radioUrl: 'https://backup.qurango.net/radio/abdulrahman_alsudaes'
     },
     {
@@ -146,8 +150,9 @@
       name: 'ماهر المعيقلي',
       shortName: 'المعيقلي (الحرم)',
       country: 'السعودية',
-      style: 'مرتل • 128kbps',
-      subfolder: 'MaherAlMuaiqly128kbps',
+      style: 'مرتل • 64kbps موفّر للباقة',
+      subfolder: 'Maher_AlMuaiqly_64kbps',
+      fallbackSubfolder: 'MaherAlMuaiqly128kbps',
       radioUrl: 'https://backup.qurango.net/radio/maher'
     },
     {
@@ -155,7 +160,7 @@
       name: 'سعد الغامدي',
       shortName: 'سعد الغامدي',
       country: 'السعودية',
-      style: 'مرتل • 40kbps',
+      style: 'مرتل • 40kbps موفّر جداً',
       subfolder: 'Ghamadi_40kbps',
       radioUrl: 'https://backup.qurango.net/radio/saad_alghamdi'
     }
@@ -409,13 +414,12 @@
     const sStr = String(surah).padStart(3, '0');
     const aStr = String(ayah).padStart(3, '0');
     const fileName = `${sStr}${aStr}.mp3`;
-    const subfolder = reciter.subfolder || 'Husary_128kbps';
+    const subfolder = reciter.fallbackSubfolder || reciter.subfolder || 'Husary_128kbps';
     // Mustafa Ismail & Al-Banna subfolders are hosted directly on EveryAyah main CDN
     if (reciter.id === 'mustafa' || reciter.id === 'banna') {
       return `https://everyayah.com/data/${subfolder}/${fileName}?r=2`;
     }
-    // High-speed CDN mirror for EveryAyah with the same exact reciter voice
-    return `https://mirrors.quranicaudio.com/everyayah/${subfolder}/${fileName}`;
+    return `https://everyayah.com/data/${subfolder}/${fileName}`;
   }
 
   // Live SVG Artwork Generator for Quran Radio (Sacred Geometric Mandala matching Reference)
@@ -456,9 +460,11 @@
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
   }
 
-  // Preload next Ayah audio to ensure seamless gapless transition
+  // Preload next Ayah metadata only (preload='metadata') to save internet data on metered/weak networks
   function preloadNextAyah() {
     if (state.isLiveStream) return;
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn && (conn.saveData || /2g|slow-2g/i.test(conn.effectiveType || ''))) return;
     const curSurah = getSurah();
     let nextAyah = state.ayah + 1;
     let nextSurah = state.surah;
@@ -473,8 +479,8 @@
       }
     }
     const reciter = getReciter();
+    preloaderAudio.preload = 'metadata';
     preloaderAudio.src = buildAyahAudioUrl(reciter, nextSurah, nextAyah);
-    preloaderAudio.load();
   }
 
   // Built-in Offline Uthmani Text for common Surahs
@@ -548,7 +554,7 @@
     const surahObj = getSurah();
 
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: state.isLiveStream ? `إذاعة ${reciter.name} (بث مباشر 24 ساعة)` : `سورة ${surahObj.name} · الآية ${state.ayah}/${surahObj.ayahCount}`,
+      title: state.isLiveStream ? `إذاعة القرآن الكريم بث مباشر (${reciter.name})` : `سورة ${surahObj.name} · الآية ${state.ayah}/${surahObj.ayahCount}`,
       artist: reciter.name,
       album: 'راديو القرآن الكريم — HyperNova',
       artwork: [
@@ -617,6 +623,17 @@
 
   function pauseAudio() {
     primaryAudio.pause();
+    // Sever open HTTP live stream connection immediately on pause so 0 bytes of data are consumed while paused!
+    if (state.isLiveStream) {
+      try {
+        primaryAudio.removeAttribute('src');
+        primaryAudio.load();
+      } catch {}
+    }
+    try {
+      preloaderAudio.removeAttribute('src');
+      preloaderAudio.load();
+    } catch {}
     state.isPlaying = false;
     window.toggleNovaAudioSway?.(false);
     window.setNovaMood?.('idle');
@@ -873,7 +890,7 @@
     if (existingVerseBox) existingVerseBox.remove();
 
     if (state.isLiveStream) {
-      if (titleEl) titleEl.textContent = `إذاعة ${reciter.name} — بث مباشر 24 ساعة`;
+      if (titleEl) titleEl.textContent = `إذاعة القرآن الكريم بث مباشر (${reciter.name})`;
     } else {
       if (titleEl) titleEl.textContent = `سورة ${surahObj.name} — الآية (${state.ayah} من ${surahObj.ayahCount})`;
     }
@@ -883,7 +900,7 @@
     if (defaultMediaArtist) {
       defaultMediaArtist.style.display = 'block';
       defaultMediaArtist.textContent = state.isLiveStream
-        ? `البث المباشر لإذاعة القرآن الكريم · ${reciter.country}`
+        ? `بث مباشر موفّر للإنترنت (~48kbps) · ${reciter.country}`
         : `القارئ الشيخ ${reciter.name} (${reciter.style})`;
     }
 

@@ -109,6 +109,7 @@ const DEFAULTS = {
   hideSecondaryControls: false,
   notifAutoClearHours: 0,
   translateTargetLang: 'ar',
+  translateShortcut: 'CommandOrControl+Alt+T',
   novaAutoPlay: true,
   novaPlayEvery: 15,
   novaPlayEyes: true,
@@ -158,6 +159,8 @@ function pick(obj) {
       if (['chime', 'crystal', 'harp', 'drop', 'bell', 'subtle'].includes(v)) out[k] = v;
     } else if (k === 'translateTargetLang') {
       if (['ar', 'en', 'fr', 'de', 'es', 'tr', 'ru', 'zh', 'ja', 'ur', 'fa', 'id'].includes(v)) out[k] = v;
+    } else if (k === 'translateShortcut') {
+      if (typeof v === 'string' && (v === 'none' || /^(?:CommandOrControl|Ctrl|Alt|Shift|\+)+[A-Z0-9]$/i.test(v))) out[k] = v;
     } else if (k === 'recordingsDir') {
       if (typeof v === 'string') out[k] = v;
     } else if (k === 'pinnedTabs') {

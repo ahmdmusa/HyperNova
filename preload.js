@@ -36,6 +36,9 @@ contextBridge.exposeInMainWorld('nova', {
   activateNotification: (payload) => ipcRenderer.send('activate-notification', payload),
   setInteractiveMode: (on) => ipcRenderer.send('interactive-mode', !!on),
   onOpenSpotlight: on('open-spotlight'),
+  onTranslateSelection: on('translate-selection'),
+  translateText: (payload) => ipcRenderer.invoke('translate-text', payload),
+  translateTts: (payload) => ipcRenderer.invoke('translate-tts', payload),
   onVisibility: on('visibility'),
   onPrivacy: on('privacy'),
   onCalendar: on('calendar'),
@@ -99,6 +102,9 @@ contextBridge.exposeInMainWorld('nova', {
     open: (p) => ipcRenderer.send('shelf-open', p),
     reveal: (p) => ipcRenderer.send('shelf-reveal', p),
     startDrag: (p) => ipcRenderer.send('shelf-drag', p),
+    copyFiles: (paths) => ipcRenderer.invoke('shelf-copy', paths),
+    startPhoneBridge: () => ipcRenderer.invoke('shelf-phone-start'),
+    stopPhoneBridge: () => ipcRenderer.invoke('shelf-phone-stop'),
   },
 
   system: {

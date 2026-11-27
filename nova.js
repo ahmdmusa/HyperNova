@@ -34,12 +34,20 @@ ai.register(ipcMain);
 // the per-app commands keep targeting the browser tab rather than the mini player.
 // AppContainer ACL is applied during installation in build/installer.nsh (avoid heavy boot-time icacls /T scan)
 
-app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,AudioServiceSandbox,AudioServiceOutOfProcess,CalculateNativeWinOcclusion,SpareRendererForSitePerProcess');
+app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,AudioServiceSandbox,AudioServiceOutOfProcess,CalculateNativeWinOcclusion,SpareRendererForSitePerProcess,BackForwardCache,Translate,OptimizationHints,MediaRouter');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('log-level', '3'); // Suppress noisy internal Chromium WebRTC warnings
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=64 --optimize-for-size --lite-mode');
 app.commandLine.appendSwitch('renderer-process-limit', '1');
+app.commandLine.appendSwitch('process-per-site');
+app.commandLine.appendSwitch('gpu-rasterization-msaa-sample-count', '0');
+app.commandLine.appendSwitch('num-raster-threads', '1');
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
+app.commandLine.appendSwitch('disable-http-cache');
+app.commandLine.appendSwitch('disable-extensions');
+app.commandLine.appendSwitch('disable-spell-checking');
+app.commandLine.appendSwitch('disable-pdf-extension');
 app.commandLine.appendSwitch('disable-site-isolation-trials');
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
@@ -395,23 +403,6 @@ function updateVisibility() {
   send('visibility', shouldShow);
 }
 
-let dummyParent = null;
-function getDummyParent() {
-  if (!dummyParent || dummyParent.isDestroyed()) {
-    dummyParent = new BrowserWindow({
-      show: false,
-      width: 0,
-      height: 0,
-      skipTaskbar: true,
-      focusable: false,
-      frame: false,
-      transparent: true,
-    });
-    dummyParent.setAlwaysOnTop(true, 'screen-saver');
-  }
-  return dummyParent;
-}
-
 function getIslandNativeHwnd() {
   if (!win || win.isDestroyed()) return '';
   try {
@@ -428,9 +419,6 @@ function sendIslandHwnd() {
 }
 
 function ensureIslandTopmost() {
-  if (dummyParent && !dummyParent.isDestroyed()) {
-    try { dummyParent.setAlwaysOnTop(true, 'screen-saver'); } catch {}
-  }
   if (win && !win.isDestroyed()) {
     try {
       win.setAlwaysOnTop(true, 'screen-saver');
@@ -442,7 +430,6 @@ function ensureIslandTopmost() {
 
 function createWindow() {
   win = new BrowserWindow({
-    parent: getDummyParent(),
     type: 'toolbar',
     width: WIN_W,
     height: WIN_H,
@@ -462,6 +449,9 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      spellcheck: false,
+      enableWebSQL: false,
+      v8CacheOptions: 'none',
     },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -500,6 +490,10 @@ function createWindow() {
     ensureIslandTopmost();
     sendIslandHwnd();
     log.info('Window shown via ready-to-show');
+    setTimeout(() => {
+      try { win.webContents.session.clearCache(); } catch {}
+      mediaWrite(`trim-ram ${process.pid}`);
+    }, 2500);
   });
 }
 
@@ -611,6 +605,11 @@ function startMedia() {
           }
         }
         if (data.error) console.error('[media]', data.error);
+        if (typeof data.selectionCopied === 'boolean' && pendingSelectionResolve) {
+          const r = pendingSelectionResolve;
+          pendingSelectionResolve = null;
+          r(data.selectionCopied);
+        }
         if (typeof data.clip === 'number') onClipboardSeq(data.clip, !!data.clipPriv);
         if ('omni' in data) onOmni(data.omni);
         if (data.notif && typeof data.notif === 'object') {
@@ -716,6 +715,8 @@ function startMedia() {
 const { clipboard } = require('electron');
 let clipSeq = null;
 let lastShot = null; // nativeImage of the last copied image, until it is saved or replaced
+let pendingSelectionResolve = null;
+let registeredTranslateShortcut = '';
 async function onClipboardSeq(seq, isPrivate) {
   if (clipSeq === null) { clipSeq = seq; return; } // whatever was there at startup is old news
   if (seq === clipSeq) return;
@@ -1026,6 +1027,7 @@ ipcMain.on('apps-reorder', (_e, ids) => apps.reorder(ids));
 
 // --- shelf ---
 const shelfChanged = async () => send('shelf', await shelf.list());
+shelf.setOnChange?.(() => { shelfChanged(); });
 ipcMain.handle('shelf-list', () => shelf.list());
 ipcMain.on('shelf-add', (_e, paths) => {
   if (Array.isArray(paths)) shelf.add(paths);
@@ -1036,6 +1038,9 @@ ipcMain.on('shelf-clear', () => { shelf.clear(); shelfChanged(); });
 ipcMain.on('shelf-open', (_e, p) => shelf.open(p));
 ipcMain.on('shelf-reveal', (_e, p) => shelf.reveal(p));
 ipcMain.on('shelf-drag', (e, p) => shelf.startDrag(e.sender, p));
+ipcMain.handle('shelf-copy', (_e, paths) => shelf.copyFileToClipboard(paths));
+ipcMain.handle('shelf-phone-start', () => shelf.startPhoneBridge());
+ipcMain.handle('shelf-phone-stop', () => shelf.stopPhoneBridge());
 
 // --- system ---
 ipcMain.handle('system-snapshot', () => system.snapshot());
@@ -1047,6 +1052,99 @@ ipcMain.on('copy-text', (_e, text) => {
 });
 ipcMain.on('clip-clear', () => system.clearClips());
 ipcMain.handle('prayer-snapshot', () => prayer.snapshot());
+
+// --- Instant Translator & Pronunciation (Google Translate + TTS via Main Process) ---
+ipcMain.handle('translate-text', async (_e, payload) => {
+  try {
+    const text = String(payload?.text || '').trim();
+    if (!text) return { ok: false, error: 'empty' };
+    const sl = encodeURIComponent(String(payload?.sl || 'auto'));
+    const tl = encodeURIComponent(String(payload?.tl || 'ar'));
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      signal: AbortSignal.timeout(5500),
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    const data = await res.json();
+    const translated = Array.isArray(data?.[0])
+      ? data[0].map((seg) => seg?.[0] || '').join('').trim()
+      : '';
+    let pos = '';
+    let terms = '';
+    if (Array.isArray(data?.[1]) && data[1].length > 0) {
+      const dictEntry = data[1][0];
+      pos = dictEntry?.[0] || '';
+      terms = Array.isArray(dictEntry?.[1]) ? dictEntry[1].slice(0, 6).join(', ') : '';
+    }
+    return { ok: !!translated, translated, pos, terms, detectedLang: data?.[2] || '' };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'network' };
+  }
+});
+
+ipcMain.handle('translate-tts', async (_e, payload) => {
+  try {
+    const text = String(payload?.text || '').trim().slice(0, 200);
+    if (!text) return { ok: false, error: 'empty' };
+    const lang = encodeURIComponent(String(payload?.lang || 'en').split('-')[0]);
+    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      signal: AbortSignal.timeout(5500),
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf.length) return { ok: false, error: 'empty-audio' };
+    return { ok: true, dataUrl: `data:audio/mpeg;base64,${buf.toString('base64')}` };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'tts-failed' };
+  }
+});
+
+async function triggerTranslateSelectedText() {
+  let selected = '';
+  try {
+    const waitCopy = new Promise((resolve) => {
+      pendingSelectionResolve = resolve;
+      setTimeout(() => {
+        if (pendingSelectionResolve === resolve) {
+          pendingSelectionResolve = null;
+          resolve(false);
+        }
+      }, 240);
+    });
+    if (mediaWrite('copy-selection')) {
+      await waitCopy;
+    } else {
+      pendingSelectionResolve = null;
+    }
+    selected = (clipboard.readText() || '').trim();
+  } catch {
+    selected = (clipboard.readText() || '').trim();
+  }
+  revealIsland(true);
+  send('translate-selection', selected);
+}
+
+function syncTranslateShortcut() {
+  const nextSc = String(features.get().translateShortcut || 'CommandOrControl+Alt+T').trim();
+  if (registeredTranslateShortcut && registeredTranslateShortcut !== nextSc) {
+    try { globalShortcut.unregister(registeredTranslateShortcut); } catch {}
+    registeredTranslateShortcut = '';
+  }
+  if (!nextSc || nextSc === 'none') return true;
+  if (registeredTranslateShortcut === nextSc && globalShortcut.isRegistered(nextSc)) return true;
+  try {
+    const ok = globalShortcut.register(nextSc, () => {
+      triggerTranslateSelectedText();
+    });
+    if (ok) registeredTranslateShortcut = nextSc;
+    return ok;
+  } catch {
+    return false;
+  }
+}
 
 // --- IDM Nova downloads ---
 ipcMain.handle('dl-snapshot', () => downloads.snapshot());
@@ -1220,6 +1318,12 @@ function notifyGeneral() {
   prefsWindow.send('general', generalState());
 }
 ipcMain.on('open-settings', () => prefsWindow.open());
+ipcMain.on('prefs-closed-trim', () => {
+  setTimeout(() => {
+    try { win?.webContents?.session?.clearCache(); } catch {}
+    mediaWrite(`trim-ram ${process.pid}`);
+  }, 500);
+});
 // the island page reports once all its scripts ran (an early error would stop it before this)
 ipcMain.on('island-ready', () => log.info('island ready'));
 ipcMain.on('update-install', () => updater.install());
@@ -2001,6 +2105,7 @@ features.onChange((f) => {
     updater.setEnabled(autoUpdate);
   }
   if (!f.clipboardHistory) system.clearClips();
+  syncTranslateShortcut();
   updateVisibility();
 });
 
@@ -2113,7 +2218,8 @@ app.whenReady().then(() => {
     log.info('[shortcut] Alt+Space taken by another app; registering Ctrl+Alt+Space fallback');
     globalShortcut.register('CommandOrControl+Alt+Space', openSpotlightFromShortcut);
   }
-  console.log(`[shortcut] Registration results - Ctrl+Alt+I: ${okI}, Ctrl+Alt+S: ${okS}, Ctrl+Alt+F: ${okF}, Alt+Space: ${okSpot}`);
+  const okTr = syncTranslateShortcut();
+  console.log(`[shortcut] Registration results - Ctrl+Alt+I: ${okI}, Ctrl+Alt+S: ${okS}, Ctrl+Alt+F: ${okF}, Alt+Space: ${okSpot}, Translate: ${okTr}`);
   const shortcutConflicts = [];
   if (!okI) shortcutConflicts.push('Ctrl+Alt+I');
   if (!okS) shortcutConflicts.push('Ctrl+Alt+S');

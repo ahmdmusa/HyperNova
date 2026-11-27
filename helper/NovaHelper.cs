@@ -341,6 +341,55 @@ static class Win {
   [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+  [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr hProcess);
+
+  public static void TrimWorkingSet() {
+    try { EmptyWorkingSet(System.Diagnostics.Process.GetCurrentProcess().Handle); } catch { }
+  }
+
+  public static void TrimProcessTreeWorkingSets(int rootPid) {
+    TrimWorkingSet();
+    try {
+      foreach (var p in System.Diagnostics.Process.GetProcesses()) {
+        try {
+          string n = (p.ProcessName ?? "").ToLowerInvariant();
+          if (p.Id == rootPid || n == "hypernova" || n == "nova-helper" || n == "electron") {
+            EmptyWorkingSet(p.Handle);
+          }
+        } catch { } finally {
+          try { p.Dispose(); } catch { }
+        }
+      }
+    } catch { }
+  }
+
+  public static bool CopySelectionFromForeground() {
+    try {
+      long beforeSeq = GetClipboardSequenceNumber();
+      const uint KEYEVENTF_KEYUP = 0x0002;
+      // Release any held shortcut modifiers (Alt, Shift, Win) and press Ctrl+C cleanly
+      keybd_event(0x12, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_MENU (Alt)
+      keybd_event(0xA4, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_LMENU
+      keybd_event(0xA5, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_RMENU
+      keybd_event(0x10, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_SHIFT
+      keybd_event(0xA0, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_LSHIFT
+      keybd_event(0xA1, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_RSHIFT
+      Thread.Sleep(18);
+      keybd_event(0x11, 0, 0, UIntPtr.Zero);               // VK_CONTROL down
+      keybd_event(0x43, 0, 0, UIntPtr.Zero);               // 'C' down
+      Thread.Sleep(14);
+      keybd_event(0x43, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // 'C' up
+      keybd_event(0x11, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_CONTROL up
+      for (int i = 0; i < 9; i++) {
+        Thread.Sleep(15);
+        if (GetClipboardSequenceNumber() != beforeSeq) return true;
+      }
+      return GetClipboardSequenceNumber() != beforeSeq;
+    } catch {
+      return false;
+    }
+  }
   delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
@@ -1057,6 +1106,18 @@ static class Program {
       PinTopmost();
       return;
     }
+    if (cmd == "copy-selection") {
+      bool copied = Win.CopySelectionFromForeground();
+      EmitLine(new Json().Add("selectionCopied", copied).Add("clip", (double)Win.ClipboardSeq()).ToString());
+      return;
+    }
+    if (cmd.StartsWith("trim-ram")) {
+      int rootPid = 0;
+      if (cmd.Length > 9) int.TryParse(cmd.Substring(9).Trim(), out rootPid);
+      GC.Collect(0, GCCollectionMode.Optimized);
+      Win.TrimProcessTreeWorkingSets(rootPid);
+      return;
+    }
     Match m;
     if ((m = AppCmd.Match(cmd)).Success) {
       var t = Find(m.Groups[2].Value);
@@ -1254,6 +1315,9 @@ static class Program {
       }
 
       next = DateTime.UtcNow.AddMilliseconds((isPlayingMedia || OmniboxEnabled) ? 500 : 1000);
+      if (loop == 3 || loop == 10 || loop % 45 == 0) {
+        try { Win.TrimProcessTreeWorkingSets(0); } catch { }
+      }
       try { Win.SyncTopmostWatchdog(IslandHwnd); } catch { }
       if (!EmitLine(o.ToString())) return 0;
     }

@@ -557,11 +557,42 @@
     if (seq !== searchSeq) return;
     const matched = allApps.filter((a) => a.name.toLowerCase().includes(q)).slice(0, 30);
 
+    // Instant Spotlight Translation card when user types an offline dictionary word or foreign phrase
+    const spotWordHit = lookupOfflineWord(raw.trim());
+    if (spotWordHit || (!matched.length && !matchedTools.length && mathVal === null && raw.trim().length >= 2)) {
+      const trCard = document.createElement('div');
+      trCard.className = 'live-app-item live-tr-item';
+      const previewTitle = spotWordHit
+        ? (spotWordHit.dir === 'en-ar' ? `${spotWordHit.word} → ${spotWordHit.ar}` : `${ raw.trim() } → ${spotWordHit.word}`)
+        : (ar ? `ترجمة فورية: «${raw.trim()}»` : `Instant Translate: "${raw.trim()}"`);
+      const previewSub = spotWordHit
+        ? `[${spotWordHit.pos}] ${spotWordHit.def} · Syn: ${spotWordHit.syn}`
+        : (ar ? 'اضغط لفتح المترجم والقاموس ونطق النص' : 'Click to open translator, dictionary & audio');
+      trCard.innerHTML = `
+        <span class="live-app-ico live-tool-svg">${TOOL_SVGS.translate}</span>
+        <div class="live-app-info">
+          <div class="live-app-name" dir="auto">${esc(previewTitle)}</div>
+          <div class="live-app-sub" dir="auto">${esc(previewSub)}</div>
+        </div>
+        <span class="live-app-arrow">🔊</span>
+      `;
+      trCard.addEventListener('click', () => {
+        const queryText = raw.trim();
+        liveSearch.value = '';
+        liveClear.hidden = true;
+        searchResults.hidden = true;
+        toolsSection.hidden = false;
+        grid.hidden = false;
+        window.openIslandTranslator?.(queryText);
+      });
+      searchResults.appendChild(trCard);
+    }
+
     if (!prefixedIdeaText && mathVal === null && !matchedTools.length && !matched.length) {
       if (raw.trim().length >= 2) {
         appendIdeaCard(raw.trim(), ar ? 'حفظ كفكرة:' : 'Save as idea:');
         updateResultHighlight();
-      } else {
+      } else if (!spotWordHit) {
         searchResults.innerHTML = `<div class="apps-empty">${ar ? 'لا توجد نتائج مطابقة' : 'No matching applications found'}</div>`;
       }
       return;
@@ -824,6 +855,8 @@
   const trTgt = $('#tr-tgt');
   const trSwap = $('#tr-swap');
   const trCopy = $('#tr-copy');
+  const trSpeakSrc = $('#tr-speak-src');
+  const trSpeakOut = $('#tr-speak-out');
   const trResult = $('#tr-result');
   const trWordWeb = $('#tr-wordweb');
 
@@ -907,7 +940,24 @@
     love: { ar: 'حب / مودة', pos: 'noun/verb', def: 'An intense feeling of deep affection', syn: 'affection, warmth, devotion' },
     home: { ar: 'منزل / وطن', pos: 'noun', def: 'The place where one lives permanently', syn: 'house, residence, dwelling' },
     road: { ar: 'طريق / سبيل', pos: 'noun', def: 'A wide way leading from one place to another', syn: 'path, route, street, way' },
-    island: { ar: 'جزيرة', pos: 'noun', def: 'A piece of land surrounded by water', syn: 'isle, atoll, sanctuary' }
+    island: { ar: 'جزيرة', pos: 'noun', def: 'A piece of land surrounded by water', syn: 'isle, atoll, sanctuary' },
+    computer: { ar: 'حاسوب / كمبيوتر', pos: 'noun', def: 'An electronic device for storing and processing data', syn: 'PC, machine, workstation' },
+    phone: { ar: 'هاتف / جوال', pos: 'noun', def: 'A system or device for transmitting voices over a distance', syn: 'mobile, handset, telephone' },
+    message: { ar: 'رسالة', pos: 'noun', def: 'A verbal, written, or recorded communication sent to a recipient', syn: 'note, letter, dispatch, text' },
+    notification: { ar: 'إشعار / تنبيه', pos: 'noun', def: 'The action of notifying someone or a formal alert', syn: 'alert, notice, reminder' },
+    setting: { ar: 'إعداد / ضبط', pos: 'noun', def: 'A level or configuration at which a device or app is adjusted', syn: 'preference, option, config' },
+    shortcut: { ar: 'اختصار', pos: 'noun', def: 'A quicker way of doing something or a key combination', syn: 'hotkey, accelerator, bypass' },
+    voice: { ar: 'صوت بشري / نطق', pos: 'noun', def: 'Sound produced in a person\'s larynx and uttered through the mouth', syn: 'speech, vocal, tone' },
+    music: { ar: 'موسيقى / صوتيات', pos: 'noun', def: 'Vocal or instrumental sounds combined to produce harmony', syn: 'melody, tune, harmony' },
+    memory: { ar: 'ذاكرة / رام', pos: 'noun', def: 'The faculty by which the mind or computer stores information', syn: 'recall, RAM, storage, retention' },
+    power: { ar: 'طاقة / قوة', pos: 'noun', def: 'The ability to do something or electrical energy supplied', syn: 'energy, force, strength, authority' },
+    life: { ar: 'حياة / عُمر', pos: 'noun', def: 'The existence of an individual human being or animal', syn: 'existence, being, vitality' },
+    happy: { ar: 'سعيد / مسرور', pos: 'adj', def: 'Feeling or showing pleasure or contentment', syn: 'joyful, cheerful, glad, delighted' },
+    calm: { ar: 'هادئ / مطمئن', pos: 'adj/noun', def: 'Not showing or feeling nervousness, anger, or other strong emotions', syn: 'serene, peaceful, tranquil' },
+    important: { ar: 'مهم / ضروري', pos: 'adj', def: 'Of great significance or value', syn: 'vital, crucial, essential, key' },
+    example: { ar: 'مثال / نموذج', pos: 'noun', def: 'A thing characteristic of its kind or illustrating a general rule', syn: 'sample, instance, model, case' },
+    problem: { ar: 'مشكلة / مسألة', pos: 'noun', def: 'A matter or situation regarded as unwelcome or needing to be dealt with', syn: 'issue, difficulty, challenge' },
+    solution: { ar: 'حل / معالجة', pos: 'noun', def: 'A means of solving a problem or dealing with a difficult situation', syn: 'answer, resolution, fix, remedy' }
   };
 
   // Build reverse AR -> EN lookup index automatically
@@ -951,6 +1001,21 @@
     return /[\u0600-\u06FF]/.test(str || '');
   }
 
+  const LANG_LABELS = {
+    ar: 'العربية', en: 'English', fr: 'Français', de: 'Deutsch',
+    es: 'Español', tr: 'Türkçe', ru: 'Русский', zh: '中文', ja: '日本語',
+  };
+
+  function syncAutoTargetLabel() {
+    const autoOpt = trTgt?.querySelector('option[value="auto"]');
+    if (!autoOpt) return;
+    const pref = window.state?.features?.translateTargetLang || 'ar';
+    const lbl = LANG_LABELS[pref] || pref.toUpperCase();
+    autoOpt.textContent = isAr() ? `تلقائي (${lbl})` : `Auto (${lbl})`;
+  }
+  syncAutoTargetLabel();
+  window.addEventListener('island:features', syncAutoTargetLabel);
+
   function resolveTargetLang(text) {
     const selTgt = trTgt?.value || 'auto';
     if (selTgt !== 'auto') return selTgt;
@@ -961,11 +1026,114 @@
     return prefTgt;
   }
 
+  // ---------- TTS Pronunciation (Online Google TTS stream + Offline Web Speech API fallback) ----------
+  let activeTtsAudio = null;
+  let activeTtsBtn = null;
+
+  function stopTtsPlayback() {
+    if (activeTtsAudio) {
+      try { activeTtsAudio.pause(); activeTtsAudio.src = ''; } catch {}
+      activeTtsAudio = null;
+    }
+    try { window.speechSynthesis?.cancel(); } catch {}
+    if (activeTtsBtn) {
+      activeTtsBtn.classList.remove('is-speaking');
+      activeTtsBtn = null;
+    }
+  }
+
+  async function speakText(rawText, langHint, btnEl) {
+    const clean = String(rawText || '').replace(/·\s*\([^)]+\)/g, '').trim();
+    if (!clean || clean === '—' || clean.includes('...')) return;
+    if (activeTtsBtn === btnEl && (activeTtsAudio || window.speechSynthesis?.speaking)) {
+      stopTtsPlayback();
+      return;
+    }
+    stopTtsPlayback();
+    const lang = (!langHint || langHint === 'auto')
+      ? (isArabicScript(clean) ? 'ar' : 'en')
+      : langHint;
+    if (btnEl) {
+      activeTtsBtn = btnEl;
+      btnEl.classList.add('is-speaking');
+    }
+
+    // Try high-quality main-process Google TTS first (works even when Windows lacks Arabic/French/etc. SAPI voices)
+    if (typeof bridge.translateTts === 'function') {
+      try {
+        const res = await bridge.translateTts({ text: clean, lang });
+        if (res?.ok && res.dataUrl && activeTtsBtn === btnEl) {
+          const audio = new Audio(res.dataUrl);
+          activeTtsAudio = audio;
+          audio.onended = () => stopTtsPlayback();
+          audio.onerror = () => stopTtsPlayback();
+          await audio.play();
+          return;
+        }
+      } catch {}
+    }
+
+    // Offline fallback: Web Speech API (window.speechSynthesis)
+    if (typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance === 'function') {
+      try {
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = lang === 'ar' ? 'ar-SA' : (lang === 'en' ? 'en-US' : lang);
+        const voices = window.speechSynthesis.getVoices?.() || [];
+        const v = voices.find((x) => x.lang && x.lang.toLowerCase().startsWith(lang.toLowerCase()));
+        if (v) u.voice = v;
+        u.onend = () => stopTtsPlayback();
+        u.onerror = () => stopTtsPlayback();
+        window.speechSynthesis.speak(u);
+        return;
+      } catch {}
+    }
+    stopTtsPlayback();
+  }
+
   let trTimer = null;
   let trSeq = 0;
+  let lastDetectedSrcLang = 'en';
+  let lastTargetLang = 'ar';
+
+  async function fetchOnlineTranslate(text, sl, tl) {
+    if (typeof bridge.translateText === 'function') {
+      const r = await bridge.translateText({ text, sl, tl });
+      if (r && r.ok && r.translated) return r;
+    }
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const translated = Array.isArray(data?.[0])
+      ? data[0].map((seg) => seg?.[0] || '').join('').trim()
+      : '';
+    let pos = '';
+    let terms = '';
+    if (Array.isArray(data?.[1]) && data[1].length > 0) {
+      const dictEntry = data[1][0];
+      pos = dictEntry?.[0] || 'word';
+      terms = Array.isArray(dictEntry?.[1]) ? dictEntry[1].slice(0, 5).join(', ') : '';
+    }
+    return { ok: !!translated, translated, pos, terms, detectedLang: data?.[2] || '' };
+  }
+
+  function translateSentenceOffline(text, tl) {
+    const words = text.split(/\s+/);
+    let hits = 0;
+    const mapped = words.map((w) => {
+      const h = lookupOfflineWord(w);
+      if (!h) return w;
+      hits++;
+      if (tl === 'ar' && h.dir === 'en-ar') return h.ar.split('/')[0].trim();
+      if (tl === 'en' && h.dir === 'ar-en') return h.word;
+      return h.dir === 'en-ar' ? h.ar.split('/')[0].trim() : h.word;
+    });
+    return { text: mapped.join(' '), hits };
+  }
 
   async function runTranslate(immediate = false) {
     if (!trInput || !trResult) return;
+    syncAutoTargetLabel();
     const text = trInput.value.trim();
     if (!text) {
       trResult.textContent = isAr() ? 'اكتب كلمة أو جملة للترجمة الفورية...' : 'Type a word or sentence to translate...';
@@ -976,82 +1144,110 @@
 
     const tl = resolveTargetLang(text);
     const sl = trSrc?.value || 'auto';
-    const hit = lookupOfflineWord(text);
-
-    // Instant offline WordWeb dictionary hit for single EN/AR words
-    if (hit && ((hit.dir === 'en-ar' && tl === 'ar') || (hit.dir === 'ar-en' && tl === 'en'))) {
-      trResult.textContent = hit.dir === 'en-ar' ? hit.ar : `${hit.word} (${hit.ar})`;
-      if (trBadge) { trBadge.textContent = 'Offline · WordWeb'; trBadge.classList.remove('is-online'); }
-      if (trWordWeb) {
-        trWordWeb.hidden = false;
-        trWordWeb.innerHTML = `<span class="tr-pos-tag">${esc(hit.pos)}</span><span class="tr-ww-def" title="${esc(hit.def)} · Syn: ${esc(hit.syn)}">${esc(hit.def)} · <b>Syn:</b> ${esc(hit.syn)}</span>`;
-      }
-    }
-
+    lastTargetLang = tl;
+    lastDetectedSrcLang = sl !== 'auto' ? sl : (isArabicScript(text) ? 'ar' : 'en');
+    const isSentence = /\s/.test(text);
+    const hit = !isSentence ? lookupOfflineWord(text) : null;
     const mySeq = ++trSeq;
     clearTimeout(trTimer);
+
+    // RULE 1: Single Word -> Offline WordWeb FIRST (0ms instant), THEN Google Translate enrichment
+    if (!isSentence) {
+      if (hit && ((hit.dir === 'en-ar' && tl === 'ar') || (hit.dir === 'ar-en' && tl === 'en') || tl === 'ar' || tl === 'en')) {
+        trResult.textContent = hit.dir === 'en-ar' ? hit.ar : `${hit.word} (${hit.ar})`;
+        if (trBadge) { trBadge.textContent = 'Offline · WordWeb'; trBadge.classList.remove('is-online'); }
+        if (trWordWeb) {
+          trWordWeb.hidden = false;
+          trWordWeb.innerHTML = `<span class="tr-pos-tag">${esc(hit.pos)}</span><span class="tr-ww-def" title="${esc(hit.def)} · Syn: ${esc(hit.syn)}">${esc(hit.def)} · <b>Syn:</b> ${esc(hit.syn)}</span>`;
+        }
+      } else {
+        trResult.textContent = isAr() ? 'جارٍ الترجمة...' : 'Translating...';
+      }
+
+      trTimer = setTimeout(async () => {
+        try {
+          const res = await fetchOnlineTranslate(text, sl, tl);
+          if (mySeq !== trSeq || !res?.ok) return;
+          if (res.detectedLang) lastDetectedSrcLang = res.detectedLang;
+          const translated = res.translated;
+          if (translated) {
+            trResult.textContent = hit && hit.dir === 'en-ar' && tl === 'ar' && !hit.ar.includes(translated)
+              ? `${hit.ar} · (${translated})`
+              : translated;
+            if (trBadge) {
+              trBadge.textContent = hit ? 'WordWeb → Google' : 'Google Translate';
+              trBadge.classList.add('is-online');
+            }
+          }
+          if (!hit && res.terms && trWordWeb) {
+            trWordWeb.hidden = false;
+            trWordWeb.innerHTML = `<span class="tr-pos-tag">${esc(res.pos || 'word')}</span><span class="tr-ww-def">${esc(res.terms)}</span>`;
+          } else if (!hit && trWordWeb) {
+            trWordWeb.hidden = true;
+          }
+        } catch {
+          if (mySeq !== trSeq) return;
+          if (!hit) {
+            trResult.textContent = text;
+            if (trBadge) { trBadge.textContent = 'Offline'; trBadge.classList.remove('is-online'); }
+          }
+        }
+      }, immediate ? 8 : 160);
+      return;
+    }
+
+    // RULE 2: Sentence / Phrase -> Google Translate FIRST, THEN Offline Dictionary Fallback
+    trResult.textContent = isAr() ? 'جارٍ ترجمة الجملة (Google)...' : 'Translating sentence (Google)...';
+    if (trWordWeb) trWordWeb.hidden = true;
+    if (trBadge) { trBadge.textContent = 'Google Translate'; trBadge.classList.add('is-online'); }
+
     trTimer = setTimeout(async () => {
       try {
-        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
+        const res = await fetchOnlineTranslate(text, sl, tl);
         if (mySeq !== trSeq) return;
-        const translated = Array.isArray(data?.[0])
-          ? data[0].map((seg) => seg?.[0] || '').join('').trim()
-          : '';
-        if (translated) {
-          trResult.textContent = hit && hit.dir === 'en-ar' && tl === 'ar' && translated !== hit.ar
-            ? `${translated} · (${hit.ar})`
-            : translated;
-          if (trBadge) {
-            trBadge.textContent = hit ? 'Google + WordWeb' : 'Google Translate';
-            trBadge.classList.add('is-online');
-          }
-        }
-        // Extract Google dictionary POS + synonyms if not already in offline WordWeb
-        if (!hit && Array.isArray(data?.[1]) && data[1].length > 0 && trWordWeb) {
-          const dictEntry = data[1][0];
-          const pos = dictEntry?.[0] || 'word';
-          const terms = Array.isArray(dictEntry?.[1]) ? dictEntry[1].slice(0, 5).join(', ') : '';
-          if (terms) {
-            trWordWeb.hidden = false;
-            trWordWeb.innerHTML = `<span class="tr-pos-tag">${esc(pos)}</span><span class="tr-ww-def">${esc(terms)}</span>`;
-          }
-        } else if (!hit && trWordWeb) {
-          trWordWeb.hidden = true;
+        if (!res?.ok || !res.translated) throw new Error('online-failed');
+        if (res.detectedLang) lastDetectedSrcLang = res.detectedLang;
+        trResult.textContent = res.translated;
+        if (trBadge) {
+          trBadge.textContent = 'Google Translate';
+          trBadge.classList.add('is-online');
         }
       } catch {
-        // Offline fallback: if phrase has multiple words, translate word-by-word using offline dictionary
+        // Offline Fallback for sentences
         if (mySeq !== trSeq) return;
-        if (!hit) {
-          const words = text.split(/\s+/);
-          const mapped = words.map((w) => {
-            const h = lookupOfflineWord(w);
-            if (!h) return w;
-            return h.dir === 'en-ar' ? h.ar.split('/')[0].trim() : h.word;
-          });
-          trResult.textContent = mapped.join(' ');
-          if (trBadge) { trBadge.textContent = 'Offline Dict'; trBadge.classList.remove('is-online'); }
-          if (trWordWeb) trWordWeb.hidden = true;
+        const off = translateSentenceOffline(text, tl);
+        trResult.textContent = off.text;
+        if (trBadge) {
+          trBadge.textContent = 'Google → Offline Dict';
+          trBadge.classList.remove('is-online');
         }
       }
-    }, immediate ? 10 : 180);
+    }, immediate ? 8 : 160);
+  }
+
+  function setTranslatorOpen(open) {
+    if (!trPanel) return;
+    trPanel.hidden = !open;
+    $('#v-apps')?.classList.toggle('tr-open', !!open);
+    if (!open) stopTtsPlayback();
   }
 
   function openTranslatorPanel(initialText = '') {
     if (!trPanel) return;
-    trPanel.hidden = false;
+    setTranslatorOpen(true);
     if (initialText && trInput) trInput.value = initialText;
     runTranslate(true);
     bridge.focusInput?.(true);
-    setTimeout(() => trInput?.focus({ preventScroll: true }), 40);
+    setTimeout(() => {
+      trInput?.focus({ preventScroll: true });
+      if (initialText) trInput?.select?.();
+    }, 40);
   }
 
   $('#tool-btn-translate')?.addEventListener('click', () => {
     if (!trPanel) return;
     const nextOpen = trPanel.hidden;
-    trPanel.hidden = !nextOpen;
+    setTranslatorOpen(nextOpen);
     if (nextOpen) {
       runTranslate(true);
       bridge.focusInput?.(true);
@@ -1059,7 +1255,15 @@
     }
   });
   trClose?.addEventListener('click', () => {
-    if (trPanel) trPanel.hidden = true;
+    setTranslatorOpen(false);
+  });
+  trSpeakSrc?.addEventListener('click', () => {
+    const srcText = trInput?.value?.trim() || '';
+    speakText(srcText, lastDetectedSrcLang, trSpeakSrc);
+  });
+  trSpeakOut?.addEventListener('click', () => {
+    const outText = trResult?.textContent?.trim() || '';
+    speakText(outText, lastTargetLang, trSpeakOut);
   });
   trInput?.addEventListener('pointerdown', () => {
     cancelSpotlightAutoDismiss();

@@ -41,6 +41,9 @@ function open() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      spellcheck: false,
+      enableWebSQL: false,
+      v8CacheOptions: 'none',
     },
   });
 
@@ -104,6 +107,7 @@ function open() {
 
   win.on('closed', () => {
     win = null;
+    try { ipcMain.emit('prefs-closed-trim'); } catch {}
   });
   return win;
 }

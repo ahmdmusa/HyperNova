@@ -112,12 +112,16 @@ async function iconFor(entry) {
   try {
     if (entry.kind === 'png') {
       const img = nativeImage.createFromPath(entry.icon);
-      if (!img.isEmpty()) url = img.resize({ width: 64, height: 64, quality: 'best' }).toDataURL();
+      if (!img.isEmpty()) url = img.resize({ width: 48, height: 48, quality: 'good' }).toDataURL();
     } else {
-      const img = await app.getFileIcon(entry.icon, { size: 'large' });
+      const img = await app.getFileIcon(entry.icon, { size: 'normal' });
       if (!img.isEmpty()) url = img.toDataURL();
     }
   } catch {}
+  if (iconCache.size >= 36) {
+    const firstKey = iconCache.keys().next().value;
+    if (firstKey !== undefined) iconCache.delete(firstKey);
+  }
   iconCache.set(entry.id, url);
   return url;
 }

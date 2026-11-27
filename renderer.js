@@ -339,9 +339,9 @@ function getQuranTrackInfo() {
   const surahObj = surahs.find(x => x.id === s.surah) || { name: 'البقرة' };
 
   const title = s.isLiveStream
-    ? `إذاعة ${reciter.name} (بث مباشر 24 ساعة)`
+    ? `إذاعة القرآن الكريم بث مباشر (${reciter.name})`
     : `سورة ${surahObj.name} · ${reciter.shortName}`;
-  const artist = s.isLiveStream ? 'بث إذاعي مباشر 24 ساعة' : `الآية ${s.ayah}`;
+  const artist = s.isLiveStream ? 'بث إذاعي مباشر 24 ساعة · موفّر للإنترنت' : `الآية ${s.ayah}`;
   return { title, artist };
 }
 
@@ -2522,6 +2522,7 @@ function applyFeatures(f) {
   DIMS.expanded = sizeConfig.expanded;
   DIMS.idle = sizeConfig.idle;
   DIMS.compact = sizeConfig.compact;
+  VDIMS.expanded = sizeConfig.expanded;
   document.body.classList.toggle('size-s', currentSize === 's');
   document.body.classList.toggle('size-m', currentSize === 'm');
   document.body.classList.toggle('size-l', currentSize === 'l');
@@ -2995,10 +2996,26 @@ bridge.onOpenSpotlight?.(() => {
   state.focusMode = false;
   state.notificationActive = false;
   state.novaPreviewUntil = 0;
+  const appsTabBtn = document.querySelector('.tab[data-tab="apps"]');
+  if (appsTabBtn) appsTabBtn.hidden = false;
   selectTab('apps');
   render();
   positionIsland();
   window.dispatchEvent(new Event('island:spotlight'));
+});
+
+bridge.onTranslateSelection?.((selectedText) => {
+  state.hover = false;
+  state.pinned = true;
+  state.focusMode = false;
+  state.notificationActive = false;
+  state.novaPreviewUntil = 0;
+  const appsTabBtn = document.querySelector('.tab[data-tab="apps"]');
+  if (appsTabBtn) appsTabBtn.hidden = false;
+  selectTab('apps');
+  render();
+  positionIsland();
+  window.openIslandTranslator?.(typeof selectedText === 'string' ? selectedText.trim() : '');
 });
 window.closeCard = window.closeReminder;
 window.dismissReminder = window.closeReminder;

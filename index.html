@@ -553,6 +553,9 @@
                 <div class="tr-input-row">
                   <button type="button" id="tr-close" class="tr-back-btn" aria-label="Close translator" title="Back">←</button>
                   <input type="text" id="tr-input" class="tr-input" dir="auto" placeholder="Translate word or sentence... (ترجم كلمة أو جملة)" spellcheck="false" autocomplete="off" />
+                  <button type="button" id="tr-speak-src" class="tr-speak-btn" aria-label="Listen to source text" title="نطق النص (Listen)">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                  </button>
                   <span id="tr-badge" class="tr-badge">WordWeb</span>
                 </div>
                 <div class="tr-lang-row">
@@ -583,7 +586,12 @@
                   </select>
                 </div>
                 <div class="tr-output-row">
-                  <button type="button" id="tr-copy" class="tr-copy-btn" title="Copy translation">Copy</button>
+                  <div class="tr-out-actions">
+                    <button type="button" id="tr-speak-out" class="tr-speak-btn" aria-label="Listen to translation" title="نطق الترجمة (Listen)">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                    </button>
+                    <button type="button" id="tr-copy" class="tr-copy-btn" title="Copy translation">Copy</button>
+                  </div>
                   <div id="tr-result" class="tr-result" dir="auto">—</div>
                 </div>
                 <div id="tr-wordweb" class="tr-wordweb" hidden></div>
@@ -616,20 +624,59 @@
           </div>
         </section>
 
-        <!-- SHELF -->
+        <!-- SHELF (Drop Shelf PRO + Wi-Fi Phone Link) -->
         <section id="v-shelf" class="view empty-shelf" role="tabpanel">
+          <div class="shelf-pro-header">
+            <div class="shelf-pro-title-group">
+              <svg class="s shelf-folder-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M12 10v6M9.5 12.5 12 10l2.5 2.5"/></svg>
+              <b id="shelf-pro-title">Drop Shelf</b>
+              <span class="shelf-pro-badge">PRO</span>
+              <span id="shelf-count" class="shelf-pro-count">(0)</span>
+            </div>
+            <div class="shelf-pro-actions">
+              <button type="button" id="shelf-send-phone" class="shelf-btn-phone">
+                <svg class="s" viewBox="0 0 24 24" width="12" height="12"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span id="shelf-send-phone-lbl">إرسال للهاتف</span>
+                <i class="shelf-new-tag">NEW</i>
+              </button>
+              <button type="button" id="shelf-copy-all" class="shelf-btn-sec">
+                <svg class="s" viewBox="0 0 24 24" width="12" height="12"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span id="shelf-copy-all-lbl">نسخ الكل</span>
+              </button>
+              <button type="button" id="shelf-clear" class="shelf-btn-sec">
+                <svg class="s" viewBox="0 0 24 24" width="12" height="12"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                <span id="shelf-clear-lbl">مسح</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Wi-Fi Phone Link Banner & Live QR Drawer -->
+          <div id="shelf-phone-banner" class="shelf-phone-banner">
+            <div class="shelf-phone-ico">
+              <svg class="s" viewBox="0 0 24 24" width="16" height="16"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </div>
+            <div class="shelf-phone-info">
+              <div class="shelf-phone-head">
+                <b id="shelf-phone-title">أرسل هذه الملفات إلى هاتفك</b>
+                <span class="shelf-phone-new">NEW</span>
+              </div>
+              <div id="shelf-phone-sub" class="shelf-phone-sub">امسح رمز QR وانقل الملفات بالاتجاهين عبر Wi-Fi بدون كابل أو تطبيق.</div>
+            </div>
+            <img id="shelf-qr-img" class="shelf-qr-img" alt="Wi-Fi QR Code" hidden />
+            <button type="button" id="shelf-connect-phone" class="shelf-connect-btn">ربط الهاتف</button>
+            <button type="button" id="shelf-phone-dismiss" class="shelf-phone-close" aria-label="Dismiss">×</button>
+          </div>
+
+          <div id="shelf-drag-hint" class="shelf-drag-hint">اسحب أي ملف إلى سطح المكتب أو أي مجلد أو برنامج يقبل الملفات.</div>
+
           <div class="dropzone">
             <svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
             <div>
               <div class="title" id="shelf-drop-title" dir="auto">إفلات الملفات هنا</div>
-              <div class="sub wrap" id="shelf-drop-sub" dir="auto">اسحب الملفات إلى الجزيرة للاحتفاظ بها في متناول يدك، ثم اسحبها إلى أي مكان.</div>
+              <div class="sub wrap" id="shelf-drop-sub" dir="auto">اسحب الملفات إلى الجزيرة للاحتفاظ بها أو إرسالها لهاتفك عبر Wi-Fi.</div>
             </div>
           </div>
           <div class="shelf">
-            <div class="shelf-head">
-              <span id="shelf-count" class="sub"></span>
-              <button id="shelf-clear" class="pill small">مسح الكل</button>
-            </div>
             <div id="shelf-items" class="shelf-items"></div>
           </div>
         </section>

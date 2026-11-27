@@ -132,7 +132,18 @@
         } else if (prev && prev !== 'completed' && d.status === 'completed') {
           island.classList.add('dl-flash');
           setTimeout(() => island.classList.remove('dl-flash'), 4300);
-          showToast('dl-done', d.name, 'Done', 1, 4200);
+          const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
+          if (typeof window.showIslandNotification === 'function') {
+            window.showIslandNotification({
+              app: 'IDM Nova',
+              title: d.name,
+              message: isAr ? 'اكتمل التنزيل · انقر للفتح أو العرض في المجلد' : 'Download complete · Click to open or reveal',
+              ms: 5000,
+              onAction: () => bridge.downloads.control(d.id, 'reveal'),
+            });
+          } else {
+            showToast('dl-done', d.name, 'Download complete', 1, 4200, () => bridge.downloads.control(d.id, 'reveal'));
+          }
           note('<svg class="ln-ico" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>', `Downloaded ${d.name}`);
           celebrate(['#30d158', '#40c8ff', '#ffd479']);
         } else if (prev && prev !== 'error' && d.status === 'error') {
