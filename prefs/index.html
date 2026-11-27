@@ -56,6 +56,23 @@
                 <button role="radio" id="btn-lang-en" data-i18n="lang_en">English</button>
               </div>
             </div>
+            <div class="row sub">
+              <div class="txt">
+                <b data-i18n="tr_default_lbl">اللغة الافتراضية للترجمة الفورية (Auto Target)</b>
+                <small data-i18n="tr_default_sub">تُستخدم عند اختيار Auto في مترجم الجزيرة مع تحويل تلقائي ذكي بين العربي والإنجليزي</small>
+              </div>
+              <select id="pref-translate-target" class="adhan-select" data-feature="translateTargetLang">
+                <option value="ar">العربية (Arabic)</option>
+                <option value="en">English (الإنجليزية)</option>
+                <option value="fr">Français (الفرنسية)</option>
+                <option value="de">Deutsch (الألمانية)</option>
+                <option value="es">Español (الإسبانية)</option>
+                <option value="tr">Türkçe (التركية)</option>
+                <option value="ru">Русский (الروسية)</option>
+                <option value="zh">中文 (الصينية)</option>
+                <option value="ja">日本語 (اليابانية)</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -98,6 +115,7 @@
                 <span id="pref-glass-val" style="font-size:12px; font-weight:700; color:var(--accent, #38bdf8); min-width:42px; text-align:center;">80%</span>
               </div>
             </div>
+            <label class="row sub"><div class="txt"><b data-i18n="liquid_glass">هالة الضوء التفاعلية مع الماوس</b><small data-i18n="liquid_glass_sub">إضاءة زجاجية دائرية تتبع حركة المؤشر (يمكن إطفاؤها من هنا في أي وقت)</small></div><input type="checkbox" class="sw" data-feature="liquidGlass"></label>
           </div>
         </div>
 
@@ -146,94 +164,121 @@
       <section id="island" class="page">
         <h1 data-i18n="island_title">الجزيرة</h1>
         <div class="group">
-          <h2 data-i18n="island_style_title">نمط العرض والسكون (Island Style)</h2>
-          <div class="island-size-grid">
-            <label class="size-card">
-              <input type="radio" name="islandStyle" value="pill">
-              <div class="size-card-box">
-                <div class="size-card-top">
-                  <span class="size-badge default">Pill</span>
-                  <b data-i18n="style_pill">كبسولة عائمة (Pill)</b>
-                </div>
-                <div class="size-dims">Floating Island</div>
-                <small data-i18n="style_pill_desc">النمط الكلاسيكي البيضاوي العائم أعلى الشاشة</small>
+          <h2 data-i18n="island_appearance_group">المظهر والحجم</h2>
+          <div class="card">
+            <div class="row">
+              <div class="txt">
+                <b data-i18n="island_style_title">نمط الجزيرة عند السكون</b>
+                <small data-i18n="island_style_sub">الشكل المصغّر أعلى الشاشة أو شريط المهام</small>
               </div>
-            </label>
-            <label class="size-card">
-              <input type="radio" name="islandStyle" value="line">
-              <div class="size-card-box">
-                <div class="size-card-top">
-                  <span class="size-badge">Line</span>
-                  <b data-i18n="style_line">شريط خط رفيع (Inline)</b>
-                </div>
-                <div class="size-dims">Ultra-Thin 5px</div>
-                <small data-i18n="style_line_desc">خط ليزري مدمج أعلى الشاشة يفتح بسلاسة عند التمرير</small>
+              <div class="seg seg-choice" role="radiogroup">
+                <label class="seg-opt"><input type="radio" name="islandStyle" value="pill"><span data-i18n="style_pill_short">كبسولة</span></label>
+                <label class="seg-opt"><input type="radio" name="islandStyle" value="line"><span data-i18n="style_line_short">خط رفيع</span></label>
+                <label class="seg-opt"><input type="radio" name="islandStyle" value="notch"><span data-i18n="style_notch_short">نوتش</span></label>
               </div>
-            </label>
-            <label class="size-card">
-              <input type="radio" name="islandStyle" value="notch">
-              <div class="size-card-box">
-                <div class="size-card-top">
-                  <span class="size-badge">Notch</span>
-                  <b data-i18n="style_notch">نوتش علوي (Notch)</b>
-                </div>
-                <div class="size-dims">Top Bezel Snapped</div>
-                <small data-i18n="style_notch_desc">ملتصق بالحافة العلوية كلياً مثل شاشات ماك بوك</small>
+            </div>
+            <div class="row">
+              <div class="txt">
+                <b data-i18n="island_size_title">حجم التوسيع</b>
+                <small data-i18n="island_size_sub">حجم البطاقة التفاعلية عند فتح الأدوات</small>
               </div>
+              <div class="seg seg-choice" role="radiogroup">
+                <label class="seg-opt"><input type="radio" name="islandSize" value="s"><span data-i18n="size_s_short">صغير S</span></label>
+                <label class="seg-opt"><input type="radio" name="islandSize" value="m"><span data-i18n="size_m_short">متوسط M</span></label>
+                <label class="seg-opt"><input type="radio" name="islandSize" value="l"><span data-i18n="size_l_short">كبير L</span></label>
+              </div>
+            </div>
+            <label class="row">
+              <div class="txt">
+                <b data-i18n="topbar_overlay_lbl">تثبيت فوق شريط المهام العلوي</b>
+                <small data-i18n="topbar_overlay_sub">يبقي الجزيرة وتنبيهاتها وقوائمها فوق شريط مهام ويندوز دائماً</small>
+              </div>
+              <input type="checkbox" class="sw" data-feature="topBarOverlay">
             </label>
           </div>
         </div>
         <div class="group">
-          <h2 data-i18n="island_size_title">حجم الجزيرة التفاعلية</h2>
-          <div class="island-size-grid">
-            <label class="size-card">
-              <input type="radio" name="islandSize" value="s">
-              <div class="size-card-box">
-                <div class="size-card-top">
-                  <span class="size-badge">S</span>
-                  <b data-i18n="size_s">صغير (Compact)</b>
-                </div>
-                <div class="size-dims" dir="ltr"><bdi>520 × 260 px</bdi></div>
-                <small data-i18n="size_s_desc">خفيف ومضغوط للمساحات الصغيرة</small>
+          <h2 data-i18n="tabs_title">الأدوات والتثبيت على الشريط</h2>
+          <div class="card">
+            <label class="row">
+              <div class="txt">
+                <b data-i18n="hide_extra_tabs_lbl">إخفاء الأدوات غير المثبتة داخل «...»</b>
+                <small data-i18n="hide_extra_tabs_sub">أوقف هذا الخيار لإظهار جميع الأدوات المفعّلة مباشرة دون قائمة «...»</small>
               </div>
+              <input type="checkbox" class="sw" data-feature="hideExtraTabs">
             </label>
-            <label class="size-card">
-              <input type="radio" name="islandSize" value="m">
-              <div class="size-card-box">
-                <div class="size-card-top">
-                  <span class="size-badge default">M</span>
-                  <b data-i18n="size_m">متوسط (افتراضي)</b>
-                </div>
-                <div class="size-dims" dir="ltr"><bdi>640 × 335 px</bdi></div>
-                <small data-i18n="size_m_desc">التجربة المتوازنة المثالية لسطح المكتب</small>
+            <label class="row">
+              <div class="txt">
+                <b data-i18n="hide_secondary_ctl_lbl">إخفاء أزرار المشغّل الإضافية داخل «...»</b>
+                <small data-i18n="hide_secondary_ctl_sub">إظهار أو إخفاء أزرار التكرار والبث المباشر والسرعة في المشغّل</small>
               </div>
+              <input type="checkbox" class="sw" data-feature="hideSecondaryControls">
             </label>
-            <label class="size-card">
-              <input type="radio" name="islandSize" value="l">
-              <div class="size-card-box">
-                <div class="size-card-top">
-                  <span class="size-badge">L</span>
-                  <b data-i18n="size_l">كبير (Expanded)</b>
-                </div>
-                <div class="size-dims" dir="ltr"><bdi>780 × 420 px</bdi></div>
-                <small data-i18n="size_l_desc">مساحة واسعة بعمودين وقوائم كاملة</small>
+            <div class="tools-pin-wrap">
+              <div class="tools-pin-head">
+                <span data-i18n="tools_pin_hint">اختر الأدوات المفعّلة وثبّت ما تريد ظهوره مباشرة في الشريط</span>
               </div>
-            </label>
+              <div class="tools-pin-grid" id="tools-pin-grid">
+                <div class="tool-pin-card" data-tool-tab="media">
+                  <div class="tool-pin-info"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><b data-i18n="tab_music">الصوتيات</b></div>
+                  <div class="tool-pin-ctls">
+                    <button type="button" class="pin-btn" data-pin-tab="media" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span data-i18n="pin_label">تثبيت</span></button>
+                    <input type="checkbox" class="sw sw-sm" data-feature="tabMedia" data-tab>
+                  </div>
+                </div>
+                <div class="tool-pin-card" data-tool-tab="apps">
+                  <div class="tool-pin-info"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><b data-i18n="tab_apps">التطبيقات</b></div>
+                  <div class="tool-pin-ctls">
+                    <button type="button" class="pin-btn" data-pin-tab="apps" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span data-i18n="pin_label">تثبيت</span></button>
+                    <input type="checkbox" class="sw sw-sm" data-feature="tabApps" data-tab>
+                  </div>
+                </div>
+                <div class="tool-pin-card" data-tool-tab="shelf">
+                  <div class="tool-pin-info"><svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></svg><b data-i18n="tab_shelf">الرف الذكي</b></div>
+                  <div class="tool-pin-ctls">
+                    <button type="button" class="pin-btn" data-pin-tab="shelf" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span data-i18n="pin_label">تثبيت</span></button>
+                    <input type="checkbox" class="sw sw-sm" data-feature="tabShelf" data-tab>
+                  </div>
+                </div>
+                <div class="tool-pin-card" data-tool-tab="prayer">
+                  <div class="tool-pin-info"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><b data-i18n="tab_prayer">الصلاة</b></div>
+                  <div class="tool-pin-ctls">
+                    <button type="button" class="pin-btn" data-pin-tab="prayer" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span data-i18n="pin_label">تثبيت</span></button>
+                    <input type="checkbox" class="sw sw-sm" data-feature="tabPrayer" data-tab>
+                  </div>
+                </div>
+                <div class="tool-pin-card" data-tool-tab="timer" hidden>
+                  <div class="tool-pin-info"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/></svg><b data-i18n="tab_timer">المؤقت</b></div>
+                  <div class="tool-pin-ctls">
+                    <button type="button" class="pin-btn" data-pin-tab="timer" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span data-i18n="pin_label">تثبيت</span></button>
+                    <input type="checkbox" class="sw sw-sm" data-feature="tabTimer" data-tab>
+                  </div>
+                </div>
+                <div class="tool-pin-card" data-tool-tab="focus">
+                  <div class="tool-pin-info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1.5"/></svg><b data-i18n="tab_focus">التركيز</b></div>
+                  <div class="tool-pin-ctls">
+                    <button type="button" class="pin-btn" data-pin-tab="focus" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span data-i18n="pin_label">تثبيت</span></button>
+                    <input type="checkbox" class="sw sw-sm" data-feature="tabFocus" data-tab>
+                  </div>
+                </div>
+                <div class="tool-pin-card" data-tool-tab="system">
+                  <div class="tool-pin-info"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><b data-i18n="tab_system">النظام</b></div>
+                  <div class="tool-pin-ctls">
+                    <button type="button" class="pin-btn" data-pin-tab="system" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span data-i18n="pin_label">تثبيت</span></button>
+                    <input type="checkbox" class="sw sw-sm" data-feature="tabSystem" data-tab>
+                  </div>
+                </div>
+                <div class="tool-pin-card" data-tool-tab="notifs">
+                  <div class="tool-pin-info"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b data-i18n="tab_notifs">الإشعارات</b></div>
+                  <div class="tool-pin-ctls">
+                    <button type="button" class="pin-btn" data-pin-tab="notifs" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg><span data-i18n="pin_label">تثبيت</span></button>
+                    <input type="checkbox" class="sw sw-sm" data-feature="tabNotifs" data-tab>
+                  </div>
+                </div>
+              </div>
+              <p class="hint warn" id="tabs-warn" data-i18n="tabs_warn" hidden>يجب الإبقاء على تبويب واحد على الأقل</p>
+            </div>
           </div>
-        </div>
-        <div class="group">
-          <h2 data-i18n="tabs_title">تبويبات الجزيرة</h2>
-          <div class="chips">
-            <label class="chip"><input type="checkbox" data-feature="tabMedia" data-tab><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><b data-i18n="tab_music">الصوتيات</b></label>
-            <label class="chip"><input type="checkbox" data-feature="tabApps" data-tab><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><b data-i18n="tab_apps">التطبيقات</b></label>
-            <label class="chip"><input type="checkbox" data-feature="tabShelf" data-tab><svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></svg><b data-i18n="tab_shelf">الرف الذكي</b></label>
-            <label class="chip"><input type="checkbox" data-feature="tabPrayer" data-tab><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><b data-i18n="tab_prayer">الصلاة</b></label>
-            <label class="chip"><input type="checkbox" data-feature="tabTimer" data-tab><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/></svg><b data-i18n="tab_timer">المؤقت</b></label>
-            <label class="chip"><input type="checkbox" data-feature="tabFocus" data-tab><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1.5"/></svg><b data-i18n="tab_focus">التركيز</b></label>
-            <label class="chip"><input type="checkbox" data-feature="tabSystem" data-tab><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><b data-i18n="tab_system">النظام</b></label>
-            <label class="chip"><input type="checkbox" data-feature="tabNotifs" data-tab><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b data-i18n="tab_notifs">الإشعارات</b></label>
-          </div>
-          <p class="hint warn" id="tabs-warn" data-i18n="tabs_warn" hidden>يجب الإبقاء على تبويب واحد على الأقل</p>
         </div>
         <div class="group">
           <h2 data-i18n="collapsed_title">الشريط المصغر (عند التصغير)</h2>
@@ -270,7 +315,7 @@
 
         <!-- Nova Emotion Matrix & Outfits Studio -->
         <div class="group">
-          <h2 data-i18n="nova_studio_title">🎭 استوديو المشاعر والأزياء التفاعلي</h2>
+          <h2 class="h2-with-ico"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.5L18.5 9l-4.6 1.5L12 15l-1.9-4.5L5.5 9l4.6-1.5L12 3z"/><path d="M5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9L5 17z"/></svg><span data-i18n="nova_studio_title">استوديو المشاعر والأزياء التفاعلي</span></h2>
           <div class="card" style="padding: 14px;">
             <p data-i18n="nova_studio_sub" style="font-size: 12px; color: var(--text-2); margin-top: 0; margin-bottom: 12px;">
               اختر أي حالة من الحالات الـ 16 أو الأزياء الأربعة لمعاينتها والتفاعل معها حياً على الروبوت نوفا:
@@ -299,6 +344,19 @@
         </div>
 
         <div class="group">
+          <h2 data-i18n="nova_auto_group">سيناريوهات نوفا التلقائية أثناء العمل · Autonomous Companion</h2>
+          <div class="card">
+            <label class="row"><div class="txt"><b data-i18n="nova_autoplay_lbl">حركات وسيناريوهات مسلية تلقائية أثناء العمل</b><small data-i18n="nova_autoplay_sub">يقوم نوفا بحركات خفيفة ومسلية من وقت لآخر أثناء عملك (تتوقف تلقائياً وقت التركيز والاجتماعات)</small></div><input type="checkbox" class="sw" data-feature="novaAutoPlay"></label>
+            <div class="row sub" data-needs="novaAutoPlay"><b data-i18n="nova_play_every_lbl">تكرار السيناريو التلقائي كل</b>
+              <div class="stepper" data-num="novaPlayEvery" data-steps="3,5,10,15,20,30,45,60,90,120" data-unit="min"><button data-dir="-1" aria-label="Less">−</button><output></output><button data-dir="1" aria-label="More">+</button></div>
+            </div>
+            <label class="row sub" data-needs="novaAutoPlay"><div class="txt"><b data-i18n="nova_play_eyes_lbl">تعبيرات العيون العفوية</b><small data-i18n="nova_play_eyes_sub">غمزة تشجيع، نظرات فضولية، وتنفس هادئ داخل الكبسولة</small></div><input type="checkbox" class="sw" data-feature="novaPlayEyes"></label>
+            <label class="row sub" data-needs="novaAutoPlay"><div class="txt"><b data-i18n="nova_play_props_lbl">استراحات القهوة والاحتفالات الخفيفة</b><small data-i18n="nova_play_props_sub">احتساء كوب قهوة دافئ أو شرارات بهجة لطيفة من وقت لآخر</small></div><input type="checkbox" class="sw" data-feature="novaPlayProps"></label>
+            <label class="row sub" data-needs="novaAutoPlay"><div class="txt"><b data-i18n="nova_play_bubbles_lbl">رسائل وهمسات قصيرة مع الحركة</b><small data-i18n="nova_play_bubbles_sub">إظهار تذكير لطيف أو همسة قصيرة (أغلقها لو أردت حركات صامتة تماماً بدون أي نصوص)</small></div><input type="checkbox" class="sw" data-feature="novaPlayBubbles"></label>
+          </div>
+        </div>
+
+        <div class="group">
           <h2 data-i18n="nova_title">الروبوت المساعد نوفا</h2>
           <div class="card">
             <label class="row"><b data-i18n="nova_eyes">تعبيرات الأعين التفاعلية</b><input type="checkbox" class="sw" data-feature="novaEyes"></label>
@@ -306,7 +364,6 @@
             <label class="row"><b data-i18n="nova_focus">ارتداء عصابة الرأس أثناء التركيز</b><input type="checkbox" class="sw" data-feature="novaFocus"></label>
             <label class="row"><b data-i18n="nova_celebrate">الاحتفال التفاعلي بإنجاز المهام</b><input type="checkbox" class="sw" data-feature="celebrate"></label>
             <label class="row"><div class="txt"><b data-i18n="audio_haptics">النقرات الصوتية الفيزيائية</b><small data-i18n="audio_haptics_sub">أصوات خشبية وكريستالية طبيعية فائقة الهدوء (Web Audio)</small></div><input type="checkbox" class="sw" data-feature="audioHaptics"></label>
-            <label class="row"><div class="txt"><b data-i18n="liquid_glass">الزجاج السائل وانكسار الضوء</b><small data-i18n="liquid_glass_sub">انكسار ضوئي وتوهج مائي تفاعلي يتبع حركة الفأرة (Liquid Glass)</small></div><input type="checkbox" class="sw" data-feature="liquidGlass"></label>
           </div>
         </div>
         <div class="group">
@@ -370,7 +427,7 @@
                   <option value="aqsa">أذان المسجد الأقصى المبارك</option>
                   <option value="nafees">الشيخ أحمد النفيس (خاشع)</option>
                 </select>
-                <button type="button" id="btn-preview-adhan" class="mini-btn" title="معاينة التكبيرتين" data-i18n="btn_preview_adhan">🔊 معاينة</button>
+                <button type="button" id="btn-preview-adhan" class="mini-btn" title="معاينة التكبيرتين"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span data-i18n="btn_preview_adhan">معاينة</span></button>
               </div>
             </div>
             <label class="row"><b data-i18n="hanafi_asr">حساب صلاة العصر على المذهب الحنفي</b><input type="checkbox" class="sw" data-feature="asrHanafi"></label>
@@ -452,13 +509,57 @@
           <div class="card">
             <label class="row"><div class="txt"><b data-i18n="island_notifs_lbl">استلام إشعارات التطبيقات داخل الجزيرة</b><small data-i18n="island_notifs_sub">عرض رسائل واتساب ولقطة الشاشة والتنبيهات في شريط الجزيرة مباشرة</small></div><input type="checkbox" class="sw" data-feature="islandNotifications"></label>
             <label class="row sub" data-needs="islandNotifications"><div class="txt"><b data-i18n="replace_win_notifs_lbl">إلغاء بانر إشعارات ويندوز الأصلي (الجزيرة فقط)</b><small data-i18n="replace_win_notifs_sub">إخفاء نوافذ الإشعارات المنبثقة لنظام ويندوز حتى تتولاها الجزيرة وحدها دون تكرار</small></div><input type="checkbox" class="sw" data-feature="replaceWindowsNotifications"></label>
-            <label class="row sub" data-needs="islandNotifications"><div class="txt"><b data-i18n="notif_sound_lbl">نغمة إشعار لطيفة (Gentle Chime)</b><small data-i18n="notif_sound_sub">تشغيل نغمة مريحة وخافتة عند ظهور إشعار جديد في الجزيرة</small></div><input type="checkbox" class="sw" data-feature="notifSound"></label>
+            <label class="row sub" data-needs="islandNotifications"><div class="txt"><b data-i18n="notif_silent_lbl">إشعارات تفاعلية صامتة (بدون صوت نهائياً)</b><small data-i18n="notif_silent_sub">إبقاء إشعارات الجزيرة التفاعلية مع كتم أصوات الإشعارات من الجزيرة وويندوز لتقليل الإزعاج</small></div><input type="checkbox" class="sw" data-feature="notifSilentMode"></label>
+            <label class="row sub" data-needs="islandNotifications !notifSilentMode"><div class="txt"><b data-i18n="notif_sound_lbl">نغمة إشعار لطيفة (Gentle Chime)</b><small data-i18n="notif_sound_sub">تشغيل نغمة مريحة وخافتة عند ظهور إشعار جديد في الجزيرة</small></div><input type="checkbox" class="sw" data-feature="notifSound"></label>
+            <div class="row sub2" data-needs="islandNotifications notifSound !notifSilentMode">
+              <div class="txt"><b data-i18n="notif_tone_lbl">اختيار نغمة الإشعار</b><small data-i18n="notif_tone_sub">اختر النغمة الهادئة المفضلة عند وصول إشعار جديد</small></div>
+              <div class="tone-picker-wrap">
+                <select id="pref-notif-tone" class="adhan-select" data-feature="notifSoundTone">
+                  <option value="chime" data-i18n="tone_chime">رنين هادئ (Chime)</option>
+                  <option value="crystal" data-i18n="tone_crystal">بلّور ناعم (Crystal)</option>
+                  <option value="harp" data-i18n="tone_harp">وتر لطيف (Harp)</option>
+                  <option value="drop" data-i18n="tone_drop">قطرة ماء (Water Drop)</option>
+                  <option value="bell" data-i18n="tone_bell">جرس ناعم (Soft Bell)</option>
+                  <option value="subtle" data-i18n="tone_subtle">نبضة خفيفة (Subtle Pulse)</option>
+                </select>
+                <button type="button" class="mini-btn" id="btn-preview-tone"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span data-i18n="btn_preview_tone">معاينة</span></button>
+              </div>
+            </div>
             <div class="row sub" data-needs="islandNotifications">
               <div class="txt"><b data-i18n="notif_duration_lbl">مدة بقاء الإشعار تلقائياً</b><small data-i18n="notif_duration_sub">الوقت بالثواني قبل اختفاء شريط الإشعار والعودة للوضع السابق</small></div>
               <div class="stepper" data-num="notifDuration" data-steps="3,5,6,8,10,15,20,30" data-unit="sec"><button data-dir="-1" aria-label="Less">−</button><output></output><button data-dir="1" aria-label="More">+</button></div>
             </div>
           </div>
           <div class="actions"><button type="button" class="btn accent" id="btn-test-notif" data-i18n="btn_test_notif">تجربة إشعار الجزيرة التفاعلي</button></div>
+        </div>
+        <div class="group">
+          <h2 data-i18n="notif_hist_group">سجل الإشعارات والتفريغ التلقائي</h2>
+          <div class="card">
+            <div class="row">
+              <div class="txt">
+                <b data-i18n="notif_autoclear_lbl">مسح الإشعارات تلقائياً كل</b>
+                <small data-i18n="notif_autoclear_sub">تفريغ قائمة الإشعارات داخل الجزيرة تلقائياً بعد المدة المحددة</small>
+              </div>
+              <div class="seg seg-choice" role="radiogroup" id="seg-notif-autoclear">
+                <button type="button" role="radio" data-notif-autoclear="0" data-i18n="autoclear_off">مغلق</button>
+                <button type="button" role="radio" data-notif-autoclear="1" data-i18n="autoclear_1h">١ س</button>
+                <button type="button" role="radio" data-notif-autoclear="2" data-i18n="autoclear_2h">٢ س</button>
+                <button type="button" role="radio" data-notif-autoclear="4" data-i18n="autoclear_4h">٤ س</button>
+                <button type="button" role="radio" data-notif-autoclear="12" data-i18n="autoclear_12h">١٢ س</button>
+                <button type="button" role="radio" data-notif-autoclear="24" data-i18n="autoclear_24h">٢٤ س</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="txt">
+                <b data-i18n="notif_hist_file_lbl">ملف سجل الإشعارات</b>
+                <small data-i18n="notif_hist_file_sub">يتم حفظ جميع الإشعارات الواردة في ملف نصي محلي يمكنك فتحه في أي وقت</small>
+              </div>
+              <div class="btns">
+                <button type="button" class="btn small accent" id="btn-open-notif-file" data-i18n="btn_open_notif_file">فتح الملف</button>
+                <button type="button" class="btn small" id="btn-clear-notif-file" data-i18n="btn_clear_notif_file">مسح السجل</button>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="group">
           <h2 data-i18n="alerts_group">تنبيهات النظام والشاشة</h2>
@@ -504,6 +605,28 @@
           <div class="card">
             <label class="row"><b data-i18n="downloads_toggle">مراقبة التنزيلات</b><input type="checkbox" class="sw" data-feature="downloads"></label>
             <label class="row sub" data-needs="downloads"><b data-i18n="dl_alerts">إشعار انتهاء التنزيل مع زر الفتح</b><input type="checkbox" class="sw" data-feature="dlToasts"></label>
+          </div>
+        </div>
+        <div class="group">
+          <h2 data-i18n="recordings_group">تسجيلات الاجتماعات والصوت</h2>
+          <div class="card">
+            <div class="row">
+              <div class="txt">
+                <b data-i18n="recordings_dir_lbl">مجلد حفظ التسجيلات الصوتية</b>
+                <small id="recordings-dir-label" dir="ltr">Documents/HyperNova Recordings</small>
+              </div>
+              <div class="tone-picker-wrap">
+                <button type="button" class="mini-btn" id="btn-change-recordings-dir" data-i18n="btn_change_dir">تغيير المجلد</button>
+                <button type="button" class="mini-btn" id="btn-open-recordings-dir-prefs"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span data-i18n="btn_open_dir">فتح المجلد</span></button>
+              </div>
+            </div>
+            <label class="row">
+              <div class="txt">
+                <b data-i18n="meeting_rec_prompt_lbl">اقتراح التسجيل تلقائياً عند بدء اجتماع</b>
+                <small data-i18n="meeting_rec_prompt_sub">إظهار إشعار ذكي في الجزيرة يقترح بدء التسجيل فور اكتشاف مايكروفون الاجتماع</small>
+              </div>
+              <input type="checkbox" class="sw" data-feature="meetingRecordPrompt">
+            </label>
           </div>
         </div>
         <div class="group">
@@ -607,14 +730,14 @@
                 <button type="button" id="shield-add-btn" class="btn" data-i18n="shield_add_btn">+ إضافة للقائمة</button>
               </div>
               <div class="shield-picker-wrap">
-                <button type="button" id="shield-pick-btn" class="btn-picker" data-i18n="shield_pick_btn">
+                <button type="button" id="shield-pick-btn" class="btn-picker">
                   <svg viewBox="0 0 24 24" class="s-ico"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-                  <span>التقاط من النشطة</span>
+                  <span data-i18n="shield_pick_btn">التقاط من النشطة</span>
                 </button>
                 <div id="shield-picker-dropdown" class="shield-dropdown" hidden>
                   <div class="shield-dropdown-header">
                     <span data-i18n="shield_running_title">التطبيقات المفتوحة حالياً</span>
-                    <button type="button" id="shield-picker-close" class="btn-close-sm">✕</button>
+                    <button type="button" id="shield-picker-close" class="btn-close-sm" aria-label="Close"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                   </div>
                   <div id="shield-running-list" class="shield-running-items">
                     <!-- Populated dynamically via api.focusShield.getRunningApps() -->
@@ -693,22 +816,33 @@
               <div class="fb-top-meta">
                 <div class="fb-type-wrap">
                   <label for="fb-type" class="fb-lbl" data-i18n="fb_type_lbl">نوع الرسالة</label>
-                  <select id="fb-type" class="select-input fb-select">
-                    <option value="Suggestion" data-i18n="fb_opt_suggestion">💡 مقترح وتطوير</option>
-                    <option value="Bug Report" data-i18n="fb_opt_bug">🐛 تبليغ عن عطل (Bug)</option>
-                    <option value="Complaint" data-i18n="fb_opt_complaint">⚠️ شكوى أو مشكلة</option>
-                    <option value="Praise" data-i18n="fb_opt_praise">❤️ رسالة شكر وتقدير</option>
-                  </select>
+                  <div class="fb-select-box">
+                    <span id="fb-type-ico" class="fb-type-ico" data-kind="Suggestion" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+                    </span>
+                    <select id="fb-type" class="select-input fb-select">
+                      <option value="Suggestion" data-i18n="fb_opt_suggestion">مقترح وتطوير</option>
+                      <option value="Bug Report" data-i18n="fb_opt_bug">تبليغ عن عطل (Bug)</option>
+                      <option value="Complaint" data-i18n="fb_opt_complaint">شكوى أو مشكلة</option>
+                      <option value="Praise" data-i18n="fb_opt_praise">رسالة شكر وتقدير</option>
+                    </select>
+                  </div>
                 </div>
                 <span id="fb-device-pill" class="fb-device-pill" dir="ltr">HyperNova v3.0.0 · Windows</span>
               </div>
               <textarea id="fb-message" class="fb-textarea" rows="3" data-i18n-ph="fb_msg_ph" placeholder="اكتب مقترحك، أو تفاصيل العطل، أو شكواك أو كلمة شكر..."></textarea>
               <div class="fb-actions">
-                <a id="btn-send-feedback-mail" href="mailto:ahmedmousa.eng+novaSupport@gmail.com?subject=HyperNovaSupport%20V3.0" class="btn-feedback-send">
-                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-                  <span data-i18n="fb_send_btn">إرسال عبر البريد الإلكتروني</span>
-                </a>
-                <a id="fb-direct-email-link" href="mailto:ahmedmousa.eng+novaSupport@gmail.com?subject=HyperNovaSupport%20V3.0" class="fb-direct-email" dir="ltr" title="ahmedmousa.eng+novaSupport@gmail.com">ahmedmousa.eng+novaSupport@gmail.com</a>
+                <div class="fb-actions-main">
+                  <a id="btn-send-feedback-mail" href="mailto:ahmedmousa.eng+novaSupport@gmail.com?subject=HyperNovaSupport%20V3.0" class="btn-feedback-send">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    <span data-i18n="fb_send_btn">إرسال عبر البريد الإلكتروني</span>
+                  </a>
+                  <button type="button" id="btn-reveal-support-email" class="btn-feedback-reveal" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <span data-i18n="fb_show_email_btn">إظهار البريد المباشر</span>
+                  </button>
+                </div>
+                <a id="fb-direct-email-link" href="mailto:ahmedmousa.eng+novaSupport@gmail.com?subject=HyperNovaSupport%20V3.0" class="fb-direct-email" dir="ltr" title="ahmedmousa.eng+novaSupport@gmail.com" hidden>ahmedmousa.eng+novaSupport@gmail.com</a>
               </div>
             </div>
           </div>
@@ -721,7 +855,7 @@
                   <b data-i18n="about_spec_publisher">الناشر والمطور</b>
                   <small data-i18n="about_spec_publisher_sub">Ahmed Musa · github.com/ahmdmusa</small>
                 </div>
-                <a href="https://github.com/ahmdmusa" target="_blank" class="val" dir="ltr" style="color:#38bdf8; font-weight:700; text-decoration:none;">@ahmdmusa ↗</a>
+                <a href="https://github.com/ahmdmusa" target="_blank" class="val val-ext-link" dir="ltr" style="color:#38bdf8; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px;"><span>@ahmdmusa</span><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M7 7h10v10"/></svg></a>
               </div>
               <div class="row">
                 <div class="txt">

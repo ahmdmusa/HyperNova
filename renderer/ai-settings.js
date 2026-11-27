@@ -19,7 +19,7 @@
   }
 
   const PROVIDER_DEFAULTS = {
-    gemini: { model: 'gemini-1.5-flash', label: 'Google Gemini (الموصى به)', endpoint: '' },
+    gemini: { model: 'gemini-2.5-flash', label: 'Google Gemini (الموصى به)', endpoint: '' },
     openai: { model: 'gpt-4o-mini', label: 'OpenAI (GPT-4o mini)', endpoint: '' },
     ollama: { model: 'llama3.2', label: 'Ollama (محلي بدون إنترنت)', endpoint: 'http://127.0.0.1:11434' },
   };
@@ -38,7 +38,7 @@
 
     let currentConfig = {
       provider: 'gemini',
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.5-flash',
       customEndpoint: '',
       hasKey: false,
       isEncrypted: false,
@@ -60,16 +60,17 @@
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
             <b style="font-size:14px; color:#f8fafc; display:flex; align-items:center; gap:6px;">
-              <span>🤖</span> محرك الذكاء الاصطناعي (Bring Your Own Key)
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/></svg>
+              <span>محرك الذكاء الاصطناعي (Bring Your Own Key)</span>
             </b>
             <small style="color:#94a3b8; font-size:11px; display:block; margin-top:2px;">
-              استخدم مفتاحك الخاص مجاناً لتفكيك المهام لخطوات مجهرية تناسب ADHD دون مشاركة بياناتك.
+              استخدم مفتاحك الخاص مجاناً لتفكيك المهام إلى خطوات صغيرة واضحة دون مشاركة بياناتك.
             </small>
           </div>
           <span id="ai-status-badge" style="font-size:11px; padding:4px 10px; border-radius:20px; font-weight:600;">
             ${currentConfig.hasKey 
-              ? (currentConfig.isEncrypted ? '🔒 مفتاحك مشفر محلياً' : '⚠️ مفتاح مؤقت بالذاكرة') 
-              : '⚪ لم يتم إدخال مفتاح'}
+              ? (currentConfig.isEncrypted ? 'مفتاحك مشفر محلياً' : 'مفتاح مؤقت بالذاكرة') 
+              : 'لم يتم إدخال مفتاح'}
           </span>
         </div>
 
@@ -100,20 +101,23 @@
           <label style="font-size:12px; color:#cbd5e1;">مفتاح API الخاص بك:</label>
           <div style="position:relative; display:flex; align-items:center;">
             <input type="password" id="ai-input-key" placeholder="${currentConfig.hasKey ? '•••••••••••••••• (محفوظ بأمان)' : 'أدخل مفتاحك (AIza... أو sk-...)'}" style="width:100%; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#fff; border-radius:8px; padding:6px 36px 6px 10px; font-size:12px; outline:none; direction:ltr;">
-            <button type="button" id="ai-btn-toggle-key" style="position:absolute; right:8px; background:none; border:none; color:#94a3b8; cursor:pointer; font-size:14px;" title="إظهار/إخفاء">👁️</button>
+            <button type="button" id="ai-btn-toggle-key" style="position:absolute; right:8px; background:none; border:none; color:#94a3b8; cursor:pointer; display:inline-flex; align-items:center;" title="إظهار/إخفاء"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
         </div>
 
         <!-- Action Buttons -->
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:4px;">
-          <button type="button" id="ai-btn-save" style="background:#8b5cf6; color:#fff; border:none; border-radius:8px; padding:7px 14px; font-size:12px; font-weight:600; cursor:pointer;">
-            💾 حفظ الإعدادات
+          <button type="button" id="ai-btn-save" style="background:#8b5cf6; color:#fff; border:none; border-radius:8px; padding:7px 14px; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <span>حفظ الإعدادات</span>
           </button>
-          <button type="button" id="ai-btn-test" style="background:rgba(255,255,255,0.09); color:#e2e8f0; border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:7px 14px; font-size:12px; cursor:pointer;">
-            ⚡ اختبار الاتصال
+          <button type="button" id="ai-btn-test" style="background:rgba(255,255,255,0.09); color:#e2e8f0; border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:7px 14px; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>اختبار الاتصال</span>
           </button>
-          <button type="button" id="ai-btn-delete" style="background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:7px 12px; font-size:12px; cursor:pointer;" ${currentConfig.hasKey ? '' : 'disabled'}>
-            🗑️ مسح المفتاح
+          <button type="button" id="ai-btn-delete" style="background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:7px 12px; font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;" ${currentConfig.hasKey ? '' : 'disabled'}>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span>مسح المفتاح</span>
           </button>
         </div>
 
@@ -122,10 +126,10 @@
 
         <!-- Compact Security & Key Links -->
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:6px 10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; font-size:11px; color:var(--text-2, #94a3b8);">
-          <span>🔒 <b>تشفير محلي (DPAPI)</b> · مفتاحك لا يغادر جهازك</span>
+          <span style="display:inline-flex; align-items:center; gap:5px;"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> <b>تشفير محلي (DPAPI)</b> · مفتاحك لا يغادر جهازك</span>
           <div style="display:flex; gap:12px;">
-            <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:#38bdf8; text-decoration:none; font-size:10.5px;">🔗 مفتاح Gemini</a>
-            <a href="https://platform.openai.com/api-keys" target="_blank" style="color:#38bdf8; text-decoration:none; font-size:10.5px;">🔗 مفتاح OpenAI</a>
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:#38bdf8; text-decoration:none; font-size:10.5px;">مفتاح Gemini</a>
+            <a href="https://platform.openai.com/api-keys" target="_blank" style="color:#38bdf8; text-decoration:none; font-size:10.5px;">مفتاح OpenAI</a>
           </div>
         </div>
       </div>
@@ -145,25 +149,30 @@
     const btnDelete = container.querySelector('#ai-btn-delete');
     const feedback = container.querySelector('#ai-feedback-msg');
 
+    const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    const SAVE_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
+    const BOLT_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+
     function updateBadgeStyle(cfg) {
       if (cfg.hasKey) {
         if (cfg.isEncrypted) {
           badge.style.background = 'rgba(16, 185, 129, 0.2)';
           badge.style.color = '#34d399';
           badge.style.border = '1px solid rgba(16, 185, 129, 0.4)';
-          badge.textContent = '🔒 مفتاحك مشفر محلياً';
+          badge.textContent = 'مفتاحك مشفر محلياً';
         } else {
           badge.style.background = 'rgba(245, 158, 11, 0.2)';
           badge.style.color = '#fbbf24';
           badge.style.border = '1px solid rgba(245, 158, 11, 0.4)';
-          badge.textContent = '⚠️ جلسة مؤقتة (ذاكرة فقط)';
+          badge.textContent = 'جلسة مؤقتة (ذاكرة فقط)';
         }
         btnDelete.disabled = false;
       } else {
         badge.style.background = 'rgba(255, 255, 255, 0.08)';
         badge.style.color = '#94a3b8';
         badge.style.border = '1px solid rgba(255, 255, 255, 0.15)';
-        badge.textContent = '⚪ لم يتم إدخال مفتاح';
+        badge.textContent = 'لم يتم إدخال مفتاح';
         btnDelete.disabled = true;
       }
     }
@@ -192,10 +201,10 @@
     btnToggleKey.addEventListener('click', () => {
       if (inputKey.type === 'password') {
         inputKey.type = 'text';
-        btnToggleKey.textContent = '🙈';
+        btnToggleKey.innerHTML = EYE_OFF_SVG;
       } else {
         inputKey.type = 'password';
-        btnToggleKey.textContent = '👁️';
+        btnToggleKey.innerHTML = EYE_OPEN_SVG;
       }
     });
 
@@ -220,7 +229,7 @@
     // Save button
     btnSave.addEventListener('click', async () => {
       btnSave.disabled = true;
-      btnSave.textContent = '⏳ جاري الحفظ...';
+      btnSave.textContent = 'جاري الحفظ...';
 
       const payload = {
         provider: selectProvider.value,
@@ -239,7 +248,7 @@
           updateBadgeStyle(currentConfig);
           inputKey.value = '';
           inputKey.placeholder = '•••••••••••••••• (محفوظ ومُشفّر)';
-          showFeedback('تم حفظ وتشفير إعدادات الذكاء الاصطناعي بنجاح ✓', 'success');
+          showFeedback('تم حفظ وتشفير إعدادات الذكاء الاصطناعي بنجاح', 'success');
         } else {
           showFeedback(res?.error?.message || 'حدث خطأ أثناء الحفظ', 'error');
         }
@@ -247,14 +256,14 @@
         showFeedback(err.message || 'فشل الاتصال بجسر الأمان', 'error');
       } finally {
         btnSave.disabled = false;
-        btnSave.textContent = '💾 حفظ الإعدادات';
+        btnSave.innerHTML = `${SAVE_SVG}<span>حفظ الإعدادات</span>`;
       }
     });
 
     // Test button
     btnTest.addEventListener('click', async () => {
       btnTest.disabled = true;
-      btnTest.textContent = '⏳ جاري الاختبار...';
+      btnTest.textContent = 'جاري الاختبار...';
       showFeedback('جاري إرسال طلب اختبار خفيف للمزود...', 'info');
 
       const testPayload = {
@@ -270,7 +279,7 @@
       try {
         const res = await bridge.testKey(testPayload);
         if (res && res.ok) {
-          showFeedback(`الاتصال ناجح تماماً مع ${testPayload.provider} (${res.data.model}) ✓`, 'success');
+          showFeedback(`الاتصال ناجح تماماً مع ${testPayload.provider} (${res.data.model})`, 'success');
         } else {
           showFeedback(`فشل الاختبار: ${res?.error?.message || 'تحقق من المفتاح أو الاتصال'}`, 'error');
         }
@@ -278,7 +287,7 @@
         showFeedback(`فشل الاختبار: ${err.message}`, 'error');
       } finally {
         btnTest.disabled = false;
-        btnTest.textContent = '⚡ اختبار الاتصال';
+        btnTest.innerHTML = `${BOLT_SVG}<span>اختبار الاتصال</span>`;
       }
     });
 
@@ -293,7 +302,7 @@
           updateBadgeStyle(currentConfig);
           inputKey.value = '';
           inputKey.placeholder = 'أدخل مفتاحك (AIza... أو sk-...)';
-          showFeedback('تم مسح المفتاح بنجاح 🗑️', 'info');
+          showFeedback('تم مسح المفتاح بنجاح', 'info');
         }
       } catch (err) {
         showFeedback('فشل مسح المفتاح: ' + err.message, 'error');

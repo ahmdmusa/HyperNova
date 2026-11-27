@@ -129,8 +129,9 @@ module.exports = function registerTier4(harness) {
       harness.assertMatch(rigorousOutput, /ALL RIGOROUS TESTS PASSED!/, 'Rigorous suite must pass');
 
       // 3. Installer artifacts on Desktop
-      const nsisInstaller = 'C:\\Users\\ahmed\\Desktop\\HyperNova-Setup-2.1.3.exe';
-      const storeAppx = 'C:\\Users\\ahmed\\Desktop\\HyperNova-Store-2.1.3.appx';
+      const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
+      const nsisInstaller = `C:\\Users\\ahmed\\Desktop\\HyperNova-Setup-${pkg.version}.exe`;
+      const storeAppx = `C:\\Users\\ahmed\\Desktop\\HyperNova-Store-${pkg.version}.appx`;
       harness.assert(fs.existsSync(nsisInstaller), 'NSIS installer must exist on Desktop');
       harness.assert(fs.existsSync(storeAppx), 'AppX store package must exist on Desktop');
 

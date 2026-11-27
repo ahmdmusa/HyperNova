@@ -64,33 +64,42 @@ async function getWifi(force = false) {
   return lastWifi;
 }
 
+let polling = false;
 async function poll() {
   clearTimeout(timer);
-  if (!enabled) return;
-  const kind = linkKind();
-  const w = kind === 'wifi' ? await getWifi(kind !== state.link) : null;
-  const link = w ? 'wifi' : kind;
-  let internet = state.internet;
-  const offline = internet === false || link === 'none';
-  if (link === 'none') internet = false;
-  else if (Date.now() - lastProbe > (offline ? 5000 : 15000) || link !== state.link || (w && w.ssid !== state.ssid)) {
-    lastProbe = Date.now();
-    internet = await probe();
+  if (!enabled || polling) return;
+  polling = true;
+  try {
+    const kind = linkKind();
+    const w = kind === 'wifi' ? await getWifi(kind !== state.link) : null;
+    if (!enabled) return;
+    const link = w ? 'wifi' : kind;
+    let internet = state.internet;
+    const offline = internet === false || link === 'none';
+    if (link === 'none') internet = false;
+    else if (Date.now() - lastProbe > (offline ? 5000 : 15000) || link !== state.link || (w && w.ssid !== state.ssid)) {
+      lastProbe = Date.now();
+      internet = await probe();
+    }
+    if (!enabled) return;
+    const next = {
+      link,
+      ssid: w?.ssid || '',
+      signal: w?.signal || 0,
+      desc: w?.desc || '',
+      internet
+    };
+    const changed = next.link !== state.link || next.ssid !== state.ssid || next.internet !== state.internet;
+    const prev = state;
+    state = { ...next, since: changed ? Date.now() : state.since };
+    if (changed || Math.abs(next.signal - (prev.signal || 0)) >= 10) {
+      send('network', { ...state, prev: changed ? prev : null });
+    }
+  } finally {
+    polling = false;
+    clearTimeout(timer);
+    if (enabled) timer = setTimeout(poll, LINK_MS);
   }
-  const next = {
-    link,
-    ssid: w?.ssid || '',
-    signal: w?.signal || 0,
-    desc: w?.desc || '',
-    internet
-  };
-  const changed = next.link !== state.link || next.ssid !== state.ssid || next.internet !== state.internet;
-  const prev = state;
-  state = { ...next, since: changed ? Date.now() : state.since };
-  if (changed || Math.abs(next.signal - (prev.signal || 0)) >= 10) {
-    send('network', { ...state, prev: changed ? prev : null });
-  }
-  timer = setTimeout(poll, LINK_MS);
 }
 
 function setEnabled(on) {

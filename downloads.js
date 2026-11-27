@@ -83,30 +83,48 @@ function publish() {
   send('downloads', p);
 }
 
+let polling = false;
+let pollQueued = false;
 async function poll() {
   clearTimeout(timer);
   if (!enabled) return;
+  if (polling) { pollQueued = true; return; }
+  polling = true;
   let next = OFFLINE_MS;
   try {
-    const r = await fetch(`${BASE}/activity`, { headers: novaHeaders(), signal: AbortSignal.timeout(2000) });
-    if (r.status === 403) forgetToken();
-    // an IDM Nova build from before /activity answers 404: running, but can't report
-    outdated = r.status === 404;
-    const j = outdated ? {} : await r.json();
-    items = Array.isArray(j.items) ? j.items : [];
-    online = true;
-    pruneThumbs();
-    items.forEach((d) => d.thumbnail && loadThumb(d.thumbnail));
-    const moving = items.some((d) => ['downloading', 'processing', 'queued'].includes(d.status));
-    next = moving ? FAST_MS : IDLE_MS;
-  } catch {
-    online = false;
-    outdated = false;
-    items = [];
+    try {
+      const r = await fetch(`${BASE}/activity`, { headers: novaHeaders(), signal: AbortSignal.timeout(2000) });
+      if (r.status === 403) forgetToken();
+      // an IDM Nova build from before /activity answers 404: running, but can't report
+      outdated = r.status === 404;
+      const j = outdated ? {} : await r.json();
+      items = Array.isArray(j.items) ? j.items : [];
+      online = true;
+      pruneThumbs();
+      items.forEach((d) => d.thumbnail && loadThumb(d.thumbnail));
+      const moving = items.some((d) => ['downloading', 'processing', 'queued'].includes(d.status));
+      next = moving ? FAST_MS : IDLE_MS;
+    } catch {
+      online = false;
+      outdated = false;
+      items = [];
+    }
+    if (!enabled) return; // switched off while the request was in flight
+    publish();
+  } finally {
+    polling = false;
+    clearTimeout(timer);
+    if (enabled) {
+      if (pollQueued) {
+        pollQueued = false;
+        poll();
+      } else {
+        timer = setTimeout(poll, next);
+      }
+    } else {
+      pollQueued = false;
+    }
   }
-  if (!enabled) return; // switched off while the request was in flight
-  publish();
-  timer = setTimeout(poll, next);
 }
 
 async function control(id, action) {
@@ -141,8 +159,10 @@ function setEnabled(on) {
   enabled = on;
   online = outdated = false;
   items = [];
+  clearTimeout(timer);
+  pollQueued = false;
   publish();
-  poll();
+  if (on) poll();
 }
 
 function start(sender, on = true) {

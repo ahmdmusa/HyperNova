@@ -9,10 +9,16 @@ const { app } = require('electron');
 const MAX_BYTES = 1024 * 1024;
 let file = null;
 
+function formatArg(a) {
+  if (a instanceof Error) return a.stack || a.message;
+  if (typeof a === 'string') return a;
+  try { return JSON.stringify(a); } catch { return String(a); }
+}
+
 function write(level, args) {
   if (!file) return;
-  const line = `${new Date().toISOString()} ${level} ${args.map((a) => (a instanceof Error ? a.stack || a.message : typeof a === 'string' ? a : JSON.stringify(a))).join(' ')}\n`;
   try {
+    const line = `${new Date().toISOString()} ${level} ${args.map(formatArg).join(' ')}\n`;
     if (fs.existsSync(file) && fs.statSync(file).size > MAX_BYTES) fs.renameSync(file, `${file}.old`);
     fs.appendFileSync(file, line);
   } catch {}

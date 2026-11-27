@@ -16,6 +16,7 @@ const SNAP_PX = 60;      // snap to a screen edge when dropped this close
 const EDGE_GAP = 16;
 
 let server = null;
+let serverPromise = null;
 let port = 0;
 let win = null;
 let current = null;      // { id, t, appId, title, onClose }
@@ -29,8 +30,8 @@ const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const videoHeight = (w) => Math.round((w * 9) / 16);
 
 function startServer() {
-  if (server) return Promise.resolve();
-  return new Promise((resolve) => {
+  if (serverPromise) return serverPromise;
+  serverPromise = new Promise((resolve) => {
     server = http.createServer((req, res) => {
       const { pathname } = new URL(req.url, 'http://localhost');
       const type = FILES[pathname];
@@ -52,6 +53,7 @@ function startServer() {
       resolve();
     });
   });
+  return serverPromise;
 }
 
 function saveBounds() {
@@ -62,7 +64,7 @@ function saveBounds() {
 
 // Snap the card to nearby screen edges after the user drops the window.
 function snap() {
-  if (!win || snapping) return;
+  if (!win || win.isDestroyed() || snapping) return;
   const b = win.getBounds();
   const wa = screen.getDisplayMatching(b).workArea;
   let { x, y } = b;
@@ -137,6 +139,9 @@ function createWindow() {
   win.on('moved', snap);
   win.on('closed', () => {
     clearInterval(hoverTimer);
+    hoverTimer = null;
+    if (resize?.timer) clearInterval(resize.timer);
+    resize = null;
     win = null;
     hovering = false;
     finish(lastTime, true);
@@ -157,16 +162,17 @@ async function open(opts) {
   if (current && current.id !== opts.id) finish(lastTime, false); // previous video stays paused at its spot
   current = opts;
   lastTime = opts.t;
-  if (!win) createWindow();
+  if (!win || win.isDestroyed()) createWindow();
+  const targetWin = win;
   const q = new URLSearchParams({ v: opts.id, t: opts.t.toFixed(2), title: opts.title || '' });
-  await win.loadURL(`http://127.0.0.1:${port}/index.html?${q}`);
-  win.show();
+  await targetWin.loadURL(`http://127.0.0.1:${port}/index.html?${q}`);
+  if (!targetWin.isDestroyed()) targetWin.show();
 }
 
 function close(time, resume) {
   if (typeof time === 'number' && Number.isFinite(time)) lastTime = time;
   finish(lastTime, resume);
-  if (win) win.close();
+  if (win && !win.isDestroyed()) win.close();
 }
 
 // ---- IPC from the mini page ----
@@ -176,10 +182,11 @@ ipcMain.on('mini-time', (_e, t) => {
 ipcMain.on('mini-close', (_e, { time, resume }) => close(time, !!resume));
 
 ipcMain.on('mini-resize-start', (_e, corner) => {
-  if (!win) return;
+  if (!win || win.isDestroyed()) return;
+  if (resize?.timer) clearInterval(resize.timer);
   resize = { corner: corner === 'bl' ? 'bl' : 'br', start: screen.getCursorScreenPoint(), b: win.getBounds() };
   resize.timer = setInterval(() => {
-    if (!win || !resize) return;
+    if (!win || win.isDestroyed() || !resize) return;
     const p = screen.getCursorScreenPoint();
     const { b } = resize;
     const dx = p.x - resize.start.x;

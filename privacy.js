@@ -5,7 +5,7 @@ const { execFile } = require('child_process');
 
 const BASE = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore';
 const DEVICES = { mic: 'microphone', cam: 'webcam' };
-const POLL_MS = 2000;
+const POLL_MS = 6000;
 
 const NAMES = {
   chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', brave: 'Brave', opera: 'Opera', vivaldi: 'Vivaldi',
@@ -48,17 +48,25 @@ function query(device) {
   });
 }
 
+let polling = false;
 async function poll() {
   clearTimeout(timer);
-  if (!enabled) return;
-  const [mic, cam] = await Promise.all([query(DEVICES.mic), query(DEVICES.cam)]);
-  const state = { mic, cam };
-  const key = JSON.stringify(state);
-  if (key !== last && enabled) {
-    last = key;
-    send('privacy', state);
+  if (!enabled || polling) return;
+  polling = true;
+  try {
+    const [mic, cam] = await Promise.all([query(DEVICES.mic), query(DEVICES.cam)]);
+    if (!enabled) return;
+    const state = { mic, cam };
+    const key = JSON.stringify(state);
+    if (key !== last && enabled) {
+      last = key;
+      send('privacy', state);
+    }
+  } finally {
+    polling = false;
+    clearTimeout(timer);
+    if (enabled) timer = setTimeout(poll, POLL_MS);
   }
-  timer = setTimeout(poll, POLL_MS);
 }
 
 function setEnabled(on) {

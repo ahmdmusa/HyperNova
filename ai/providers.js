@@ -31,6 +31,24 @@ async function postJson(urlStr, headers, body, signal) {
   const payload = typeof body === 'string' ? body : JSON.stringify(body);
 
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      req.destroy();
+      const err = new Error('Request aborted due to timeout');
+      err.name = 'AbortError';
+      reject(err);
+    };
+    const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+    };
+    if (signal?.aborted) {
+      const err = new Error('Request aborted due to timeout');
+      err.name = 'AbortError';
+      return reject(err);
+    }
+
     const req = transport.request(
       url,
       {
@@ -45,6 +63,9 @@ async function postJson(urlStr, headers, body, signal) {
         let rawData = '';
         res.on('data', (chunk) => { rawData += chunk; });
         res.on('end', () => {
+          cleanup();
+          if (settled) return;
+          settled = true;
           resolve({
             ok: res.statusCode >= 200 && res.statusCode < 300,
             status: res.statusCode,
@@ -55,21 +76,38 @@ async function postJson(urlStr, headers, body, signal) {
     );
 
     req.on('error', (err) => {
+      cleanup();
+      if (settled) return;
+      settled = true;
       reject(err);
     });
 
     if (signal) {
-      signal.addEventListener('abort', () => {
-        req.destroy();
-        const err = new Error('Request aborted due to timeout');
-        err.name = 'AbortError';
-        reject(err);
-      });
+      signal.addEventListener('abort', onAbort, { once: true });
     }
 
     req.write(payload);
     req.end();
   });
+}
+
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEPRECATED_GEMINI_RE = /^(gemini-1\.(?:0|5)-(?:flash|pro)|gemini-pro(?:-vision)?)(?:-[0-9a-z]+)*$/i;
+
+function resolveGeminiCandidates(model) {
+  const m = typeof model === 'string' ? model.trim() : '';
+  const primary = (!m || DEPRECATED_GEMINI_RE.test(m)) ? DEFAULT_GEMINI_MODEL : m;
+  return Array.from(new Set([primary, 'gemini-2.5-flash', 'gemini-2.0-flash']));
+}
+
+function extractApiErrorMessage(rawBody) {
+  if (!rawBody || typeof rawBody !== 'string') return '';
+  try {
+    const parsed = JSON.parse(rawBody);
+    return parsed?.error?.message || parsed?.message || '';
+  } catch {
+    return '';
+  }
 }
 
 /**
@@ -79,27 +117,34 @@ async function testConnection({ provider, key, model, endpoint, signal }) {
   try {
     if (provider === 'gemini') {
       if (!key) throw { code: 'NO_KEY', message: 'مفتاح Gemini مفقود' };
-      const m = model || 'gemini-1.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`;
-      const res = await postJson(
-        url,
-        {},
-        {
-          contents: [{ parts: [{ text: 'ping' }] }],
-          generationConfig: { maxOutputTokens: 2 },
-        },
-        signal
-      );
+      const candidates = resolveGeminiCandidates(model);
+      let res = null;
+      let usedModel = candidates[0];
+      for (const candidate of candidates) {
+        usedModel = candidate;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${candidate}:generateContent?key=${encodeURIComponent(key)}`;
+        res = await postJson(
+          url,
+          {},
+          {
+            contents: [{ parts: [{ text: 'ping' }] }],
+            generationConfig: { maxOutputTokens: 32 },
+          },
+          signal
+        );
+        if (res.ok || res.status !== 404) break;
+      }
       if (!res.ok) {
+        const detail = extractApiErrorMessage(res.body);
         if (res.status === 400 || res.status === 403 || res.status === 401) {
-          throw { code: 'BAD_KEY', message: 'مفتاح Gemini غير صالح أو منتهي الصلاحية.' };
+          throw { code: 'BAD_KEY', message: detail ? `مفتاح Gemini غير صالح: ${detail}` : 'مفتاح Gemini غير صالح أو منتهي الصلاحية.' };
         } else if (res.status === 429) {
-          throw { code: 'RATE_LIMIT', message: 'تجاوزت حصة الاستخدام لدى Google Gemini.' };
+          throw { code: 'RATE_LIMIT', message: detail ? `تجاوزت حصة الاستخدام لدى Google Gemini: ${detail}` : 'تجاوزت حصة الاستخدام لدى Google Gemini.' };
         } else {
-          throw { code: 'SERVER_ERR', message: `خطأ من مزود الخدمة (كود: ${res.status}).` };
+          throw { code: 'SERVER_ERR', message: detail ? `خطأ من مزود الخدمة (${res.status}): ${detail}` : `خطأ من مزود الخدمة (كود: ${res.status}).` };
         }
       }
-      return { ok: true, provider: 'gemini', model: m };
+      return { ok: true, provider: 'gemini', model: usedModel };
     }
 
     if (provider === 'openai') {
@@ -169,10 +214,10 @@ async function breakdownTask({ provider, key, model, endpoint, goal, signal }) {
 
   const cleanGoal = goal.trim().slice(0, 500); // Max 500 chars limit
 
-  const prompt = `أنت مساعد تنفيذي لكسر الشلل التنفيذي والتشتت لمرضى ADHD وزيادة الإنتاجية.
+  const prompt = `أنت مساعد عملي لتقسيم المهام الكبيرة إلى خطوات صغيرة واضحة تسهل البدء والتركيز.
 الهدف الكبير أو المهمة: "${cleanGoal}".
-قم بتفكيك هذه المهمة إلى 3 إلى 4 خطوات مجهرية متتالية وقابلة للتنفيذ فوراً.
-القاعدة الذهبية: الخطوة الأولى يجب أن تكون سهلة جداً وفيزيائية وتستغرق دقيقتين أو أقل (مثال: فتح البرنامج أو كتابة العنوان).
+قم بتفكيك هذه المهمة إلى 3 إلى 4 خطوات بسيطة متتالية وقابلة للتنفيذ فوراً.
+القاعدة الذهبية: الخطوة الأولى يجب أن تكون سهلة جداً وعملية وتستغرق دقيقتين أو أقل (مثال: فتح البرنامج أو كتابة العنوان).
 أجب حصراً بصيغة JSON التالية بدون أي مقدمات أو شروحات:
 {
   "steps": [
@@ -189,33 +234,41 @@ async function breakdownTask({ provider, key, model, endpoint, goal, signal }) {
 
     if (provider === 'gemini') {
       if (!key) throw { code: 'NO_KEY', message: 'لم يتم ضبط مفتاح Gemini API. يرجى إضافته من الإعدادات.' };
-      const m = model || 'gemini-1.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`;
-      const res = await postJson(
-        url,
-        {},
-        {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.2,
+      const candidates = resolveGeminiCandidates(model);
+      let res = null;
+      for (const candidate of candidates) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${candidate}:generateContent?key=${encodeURIComponent(key)}`;
+        res = await postJson(
+          url,
+          {},
+          {
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.2,
+            },
           },
-        },
-        signal
-      );
+          signal
+        );
+        if (res.ok || res.status !== 404) break;
+      }
 
       if (!res.ok) {
+        const detail = extractApiErrorMessage(res.body);
         if (res.status === 400 || res.status === 403 || res.status === 401) {
-          throw { code: 'BAD_KEY', message: 'مفتاح Gemini API غير صالح.' };
+          throw { code: 'BAD_KEY', message: detail ? `مفتاح Gemini API غير صالح: ${detail}` : 'مفتاح Gemini API غير صالح.' };
         } else if (res.status === 429) {
-          throw { code: 'RATE_LIMIT', message: 'تجاوزت معدل طلبات Gemini.' };
+          throw { code: 'RATE_LIMIT', message: detail ? `تجاوزت معدل طلبات Gemini: ${detail}` : 'تجاوزت معدل طلبات Gemini.' };
         } else {
-          throw { code: 'SERVER_ERR', message: `خطأ من Gemini API (${res.status}).` };
+          throw { code: 'SERVER_ERR', message: detail ? `خطأ من Gemini API (${res.status}): ${detail}` : `خطأ من Gemini API (${res.status}).` };
         }
       }
 
       const json = JSON.parse(res.body);
-      rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const parts = json?.candidates?.[0]?.content?.parts || [];
+      rawText = parts.filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('\n')
+        || parts[0]?.text
+        || '';
     } else if (provider === 'openai') {
       if (!key) throw { code: 'NO_KEY', message: 'لم يتم ضبط مفتاح OpenAI API. يرجى إضافته من الإعدادات.' };
       const m = model || 'gpt-4o-mini';

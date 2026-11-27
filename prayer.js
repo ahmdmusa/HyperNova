@@ -3,6 +3,10 @@
 // tomorrow's times are cached so the island keeps working offline for the day.
 const settings = require('./settings');
 const features = require('./features');
+const log = require('./log');
+const network = require('./network');
+let lastPrayerErrKey = '';
+let lastPrayerErrAt = 0;
 
 const KEYS = ['Imsak', 'Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
@@ -56,12 +60,22 @@ async function refresh() {
     data = { city: loc.city || '', today: a, tomorrow: b };
     settings.save('prayer-cache.json', data);
     send('prayer', data);
+    lastPrayerErrKey = '';
     // next refresh just after local midnight
     const next = new Date();
     next.setHours(24, 1, 0, 0);
     midnightTimer = setTimeout(refresh, next - Date.now());
   } catch (err) {
-    console.error('[prayer]', err.message);
+    const msg = String(err?.message || err || 'unknown');
+    const isNetErr = /fetch failed|aborted|timeout|no location|network|ENOTFOUND|ECONN|ETIMEDOUT/i.test(msg);
+    const isOffline = network.snapshot?.()?.internet === false || network.snapshot?.()?.link === 'none';
+    const now = Date.now();
+    if (!isOffline && (msg !== lastPrayerErrKey || now - lastPrayerErrAt > 30 * 60 * 1000)) {
+      lastPrayerErrKey = msg;
+      lastPrayerErrAt = now;
+      if (isNetErr) log.info(`[prayer] transient network delay (${msg}); using cached timings`);
+      else console.error('[prayer]', msg);
+    }
     midnightTimer = setTimeout(refresh, 5 * 60 * 1000);
   }
 }

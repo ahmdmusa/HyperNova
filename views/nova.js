@@ -171,13 +171,19 @@
         fxCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
         fxCtx.restore();
       } else {
-        // Floating Heart ♥
+        // Floating Vector Heart
         p.alpha -= 0.018;
+        const s = Math.max(4, p.size * 0.55);
         fxCtx.save();
         fxCtx.globalAlpha = Math.max(0, p.alpha);
+        fxCtx.translate(p.x, p.y - s * 0.3);
         fxCtx.fillStyle = p.color;
-        fxCtx.font = `${Math.round(p.size)}px sans-serif`;
-        fxCtx.fillText('♥', p.x, p.y);
+        fxCtx.beginPath();
+        fxCtx.moveTo(0, s * 0.35);
+        fxCtx.bezierCurveTo(-s * 0.9, -s * 0.35, -s * 0.5, -s * 1.1, 0, -s * 0.45);
+        fxCtx.bezierCurveTo(s * 0.5, -s * 1.1, s * 0.9, -s * 0.35, 0, s * 0.35);
+        fxCtx.closePath();
+        fxCtx.fill();
         fxCtx.restore();
       }
     });
@@ -199,7 +205,8 @@
   let welcomeTimer = null;
 
   function updateStageClass() {
-    const activeStage = islandEl.classList.contains('eyes') && (currentProp !== 'none' || STAGE_STATES.has(currentState));
+    const previewing = Date.now() < (window.state?.novaPreviewUntil || 0);
+    const activeStage = islandEl.classList.contains('eyes') && (currentProp !== 'none' || STAGE_STATES.has(currentState) || previewing);
     const changed = islandEl.classList.contains('nova-stage') !== activeStage;
     islandEl.classList.toggle('nova-stage', activeStage);
     return changed;
@@ -208,7 +215,10 @@
   // Visibility toggle
   function apply() {
     const previewing = Date.now() < (window.state?.novaPreviewUntil || 0);
-    const show = (feat('novaEyes') || previewing) && !anchor.vertical && (!state.hover || previewing) && lastMode === 'idle';
+    const isLineMode = (state.features?.islandStyle || 'pill') === 'line';
+    const show = ((feat('novaEyes') && (!isLineMode || previewing)) || previewing) && !anchor.vertical && (!state.hover || previewing) && lastMode === 'idle';
+    islandEl.classList.toggle('nova-preview', !!previewing);
+    if (previewing) islandEl.classList.remove('show-slide');
     const eyesChanged = islandEl.classList.contains('eyes') !== !!show;
     islandEl.classList.toggle('eyes', !!show);
     const stageChanged = updateStageClass();
@@ -357,6 +367,8 @@
 
       case 'meeting':
         islandEl.classList.add('aura-meeting');
+        pupilLeft?.setAttribute('r', '3.0');
+        pupilRight?.setAttribute('r', '3.0');
         break;
 
       case 'surprised':
@@ -366,7 +378,11 @@
         break;
 
       case 'breathing':
-        islandEl.classList.add('aura-thinking');
+        islandEl.classList.add('aura-thinking', 'nova-breathing');
+        openEyesGroup?.classList.add('hidden');
+        arcEyesGroup?.classList.remove('hidden');
+        arcLeft?.setAttribute('d', 'M 89 37 Q 99 30 109 37');
+        arcRight?.setAttribute('d', 'M 131 37 Q 141 30 151 37');
         break;
 
       case 'deep_sleep':
@@ -566,14 +582,13 @@
     const text = DHIKR_INSPIRATIONS[Math.floor(Math.random() * DHIKR_INSPIRATIONS.length)];
     const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
     if (typeof showToast === 'function') {
-      showToast('inspire', isAr ? '✨ سكينة وذكر (اضغط للنسخ)' : '✨ Dhikr (Click to copy)', text, 0, 5500);
-      state.toastAction = () => {
+      showToast('inspire', isAr ? 'سكينة وذكر (اضغط للنسخ)' : 'Dhikr (Click to copy)', text, 0, 5500, () => {
         try {
           navigator.clipboard?.writeText(text).catch(() => {});
         } catch {}
-        showToast('copied', isAr ? '✓ تم النسخ إلى الحافظة' : '✓ Copied to clipboard', text, 0, 2500);
+        showToast('copied', isAr ? 'تم النسخ إلى الحافظة' : 'Copied to clipboard', text, 0, 2500);
         window.audioHaptics?.playWoodTap();
-      };
+      });
     }
     window.audioHaptics?.playCrystalChime(0.18);
   }
@@ -606,4 +621,120 @@
     if (e.detail?.active) setState('warrior');
     else setState(getDefaultState());
   });
+
+  // ---------- Autonomous Playful Work Scenarios (Controlled via Settings) ----------
+  const PLAYFUL_SCENARIOS = [
+    {
+      id: 'coffee_sip',
+      kind: 'props',
+      state: 'coffee_break',
+      dur: 5200,
+      ar: 'نوفا يحتسي قهوته معك ☕ · استمر في الإبداع!',
+      en: 'Nova is sipping coffee with you ☕ · Keep up the great work!',
+    },
+    {
+      id: 'friendly_wink',
+      kind: 'eyes',
+      state: 'welcome',
+      dur: 4200,
+      ar: 'غمزة تشجيع لطيفة من نوفا ✨',
+      en: 'A quick friendly wink from Nova ✨',
+    },
+    {
+      id: 'curious_orbit',
+      kind: 'eyes',
+      state: 'thinking',
+      dur: 4500,
+      ar: 'نوفا يتابع إبداعك بفضول 👀',
+      en: 'Nova is curiously watching your flow 👀',
+    },
+    {
+      id: 'calm_breath',
+      kind: 'eyes',
+      state: 'breathing',
+      dur: 5400,
+      ar: 'خذ نفساً عميقاً وأرح كتفيك وعينيك لثوانٍ 🌿',
+      en: 'Take a deep breath and relax your shoulders for a moment 🌿',
+    },
+    {
+      id: 'happy_spark',
+      kind: 'props',
+      state: 'celebrate',
+      dur: 3800,
+      ar: 'طاقة إيجابية من نوفا لمواصلة يومك 🚀',
+      en: 'A little burst of cheer from Nova 🚀',
+    },
+    {
+      id: 'peace_dhikr',
+      kind: 'eyes',
+      state: 'khushu',
+      dur: 5000,
+      ar: () => DHIKR_INSPIRATIONS[Math.floor(Math.random() * DHIKR_INSPIRATIONS.length)],
+      en: () => DHIKR_INSPIRATIONS[Math.floor(Math.random() * DHIKR_INSPIRATIONS.length)],
+    },
+  ];
+
+  let autoPlayTimer = null;
+  let lastScenarioIdx = -1;
+
+  function canRunAutonomousScenario() {
+    if (typeof feat === 'function') {
+      if (!feat('novaEyes') || !feat('novaAutoPlay')) return false;
+    }
+    const st = window.state;
+    if (!st) return false;
+    if (st.focusMode || st.notificationActive || st.pinned || st.hover || st.moving || st.dragging) return false;
+    if (st.meeting?.active || (st.reminderUntil && st.reminderUntil > Date.now())) return false;
+    if (lastUserActivitySec >= 180) return false; // user is away/sleeping
+    if (!islandEl || !islandEl.classList.contains('idle')) return false;
+    return true;
+  }
+
+  function runAutonomousScenario() {
+    if (!canRunAutonomousScenario()) {
+      scheduleAutonomousScenario();
+      return;
+    }
+    const allowEyes = typeof feat !== 'function' || feat('novaPlayEyes') !== false;
+    const allowProps = typeof feat !== 'function' || feat('novaPlayProps') !== false;
+    const allowBubbles = typeof feat !== 'function' || feat('novaPlayBubbles') !== false;
+
+    const pool = PLAYFUL_SCENARIOS.filter((s) => (s.kind === 'eyes' && allowEyes) || (s.kind === 'props' && allowProps));
+    if (!pool.length) {
+      scheduleAutonomousScenario();
+      return;
+    }
+    let idx = Math.floor(Math.random() * pool.length);
+    if (pool.length > 1 && idx === lastScenarioIdx) idx = (idx + 1) % pool.length;
+    lastScenarioIdx = idx;
+    const picked = pool[idx];
+
+    if (window.state) window.state.novaPreviewUntil = Date.now() + picked.dur + 200;
+    setState(picked.state, picked.dur, true);
+    if (typeof render === 'function') render();
+
+    if (allowBubbles && typeof showToast === 'function' && Math.random() < 0.65) {
+      const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
+      const rawMsg = isAr ? picked.ar : picked.en;
+      const msg = typeof rawMsg === 'function' ? rawMsg() : rawMsg;
+      setTimeout(() => {
+        if (canRunAutonomousScenario() || currentState === picked.state) {
+          showToast('inspire', isAr ? 'نوفا · رفيق العمل' : 'Nova · Companion', msg, 0, 3800);
+        }
+      }, 900);
+    }
+    scheduleAutonomousScenario();
+  }
+
+  function scheduleAutonomousScenario() {
+    clearTimeout(autoPlayTimer);
+    if (typeof feat === 'function' && (!feat('novaEyes') || !feat('novaAutoPlay'))) return;
+    const mins = Math.max(3, Math.min(120, Number(window.state?.features?.novaPlayEvery) || 15));
+    const jitterMs = (Math.random() * 0.2 - 0.1) * mins * 60 * 1000;
+    autoPlayTimer = setTimeout(runAutonomousScenario, Math.round(mins * 60 * 1000 + jitterMs));
+  }
+
+  window.addEventListener('island:features', scheduleAutonomousScenario);
+  setTimeout(scheduleAutonomousScenario, 4000);
+  window.triggerNovaPlayfulScenario = runAutonomousScenario;
 })();

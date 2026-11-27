@@ -22,7 +22,9 @@ const DEFAULTS = {
   trackPeek: true,
   // notifications
   notifDuration: 6, // seconds before island notification auto-dismisses
+  notifSilentMode: false, // interactive island notifications with zero OS & island sound
   notifSound: true, // gentle notification sound toggle
+  notifSoundTone: 'chime', // chime, crystal, drop, harp, subtle, bell
   kbdToast: true,
   capsToast: true,
   hudVolume: true,
@@ -56,6 +58,8 @@ const DEFAULTS = {
   liquidGlass: true, // Dynamic refraction, caustics, and curved specular highlights
   audioHaptics: true, // Procedural zero-asset Web Audio haptic clicks (wood tap, chime)
   notchMeetings: true, // Smart meeting detection & private in-island scratchpad
+  meetingRecordPrompt: true, // Suggest recording when a meeting is detected
+  recordingsDir: '', // Empty = default Documents\HyperNova Recordings
   water: true, // the Drop reminds you to drink
   waterEvery: 60, // minutes at the computer between glasses
   waterGoal: 8, // glasses a day (~2 L)
@@ -79,9 +83,10 @@ const DEFAULTS = {
   quietFrom: 23 * 60,
   quietTo: 7 * 60,
   // focus sessions (Pomodoro)
-  focusMin: 25,
-  breakMin: 5,
-  longBreakMin: 15,
+  focusMin: 25, // default 25m (min 5m, max 120m)
+  breakMin: 5, // default 5m (min 1m, max 60m)
+  longBreakMin: 15, // default 15m (min 5m, max 60m)
+  longBreakEvery: 4, // rounds before long break (min 2, max 8)
   appLang: 'ar',
   themeColor: '#38bdf8',
   deepFocus: false,
@@ -98,13 +103,26 @@ const DEFAULTS = {
   islandNotifications: true,
   replaceWindowsNotifications: true,
   topBarSlot: 'auto', // 'auto' | 'top-center' (Spot 1) | 'top-right' (Spot 2 before tray)
+  topBarOverlay: true,
+  pinnedTabs: ['media', 'apps', 'prayer', 'focus'],
+  hideExtraTabs: false,
+  hideSecondaryControls: false,
+  notifAutoClearHours: 0,
+  translateTargetLang: 'ar',
+  novaAutoPlay: true,
+  novaPlayEvery: 15,
+  novaPlayEyes: true,
+  novaPlayProps: true,
+  novaPlayBubbles: true,
 };
 
 // number settings and their allowed range
 const RANGES = {
+  slideInterval: [0, 60],
   notifDuration: [2, 30],
   remindEvery: [1, 240], remindFor: [5, 300], tasbeehPerHour: [0, 60], dailyAdhkarQuota: [1, 30], dailyAyatQuota: [1, 20], quietFrom: [0, 1439], quietTo: [0, 1439],
-  focusMin: [5, 120], breakMin: [1, 60], longBreakMin: [5, 60], hijriAdjust: [-2, 2], waterEvery: [15, 240], waterGoal: [4, 16],
+  focusMin: [5, 120], breakMin: [1, 60], longBreakMin: [5, 60], longBreakEvery: [2, 8], hijriAdjust: [-2, 2], waterEvery: [15, 240], waterGoal: [4, 16],
+  novaPlayEvery: [3, 120],
 };
 
 let values = { ...DEFAULTS, ...pick(settings.load('features.json', {})) };
@@ -136,6 +154,22 @@ function pick(obj) {
     } else if (k === 'adhanVoice') {
       const mapped = v === 'alafasy' ? 'mukhtasar' : v;
       if (['mukhtasar', 'ali', 'abdulbasit', 'refaat', 'banna', 'makkah', 'madinah', 'aqsa', 'nafees'].includes(mapped)) out[k] = mapped;
+    } else if (k === 'notifSoundTone') {
+      if (['chime', 'crystal', 'harp', 'drop', 'bell', 'subtle'].includes(v)) out[k] = v;
+    } else if (k === 'translateTargetLang') {
+      if (['ar', 'en', 'fr', 'de', 'es', 'tr', 'ru', 'zh', 'ja', 'ur', 'fa', 'id'].includes(v)) out[k] = v;
+    } else if (k === 'recordingsDir') {
+      if (typeof v === 'string') out[k] = v;
+    } else if (k === 'pinnedTabs') {
+      if (Array.isArray(v)) {
+        const valid = new Set(['media', 'apps', 'shelf', 'prayer', 'timer', 'focus', 'system', 'notifs']);
+        const seen = new Set();
+        out[k] = v.filter((t) => typeof t === 'string' && valid.has(t) && !seen.has(t) && seen.add(t));
+      }
+    } else if (k === 'notifAutoClearHours') {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        out[k] = Math.max(0, Math.min(24, Math.round(v)));
+      }
     } else if (k === 'skipTaskbar') {
       if (typeof v === 'boolean') out[k] = v;
     } else if (typeof v === 'boolean') out[k] = v;

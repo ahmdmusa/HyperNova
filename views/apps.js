@@ -102,7 +102,7 @@
         const pinSpan = document.createElement('span');
         pinSpan.className = 'app-pin-ico';
         pinSpan.title = ar ? 'مثبت' : 'Pinned';
-        pinSpan.textContent = '📌';
+        pinSpan.innerHTML = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
         icoSpan.appendChild(pinSpan);
       }
 
@@ -323,7 +323,7 @@
     snip_delay: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 3h5"/></svg>',
     color: '<svg viewBox="0 0 24 24"><path d="m19 5-4-4-2 2 4 4 2-2ZM15 7 5 17v4h4L19 11"/></svg>',
     calc: '<svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8v4H8zM9 14h.01M12 14h.01M15 14h.01M9 18h.01M12 18h.01M15 18h.01"/></svg>',
-    terminal: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>',
+    translate: '<svg viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>',
   };
 
   const QUICK_TOOLS = [
@@ -332,7 +332,7 @@
     { id: 'snip_delay', btnId: '#tool-btn-snip-delay', shortAr: 'مؤجل 3ث', shortEn: '3s Snip', nameAr: 'لقطة شاشة مؤجلة (3ث)', nameEn: 'Delayed Snip (3s)', keys: 'delay timer snip 3s screenshot لقطة مؤجلة مؤقت' },
     { id: 'color', btnId: '#tool-btn-color', shortAr: 'ألوان', shortEn: 'Color', nameAr: 'لاقط الألوان', nameEn: 'Color Picker', keys: 'color picker hex rgb eyedropper الوان لون قطارة' },
     { id: 'calc', btnId: '#tool-btn-calc', shortAr: 'حاسبة', shortEn: 'Calc', nameAr: 'الحاسبة', nameEn: 'Calculator', keys: 'calc calculator math حاسبة حساب' },
-    { id: 'terminal', btnId: '#tool-btn-terminal', shortAr: 'طرفية', shortEn: 'Term', nameAr: 'الطرفية (PowerShell)', nameEn: 'Terminal / PowerShell', keys: 'terminal powershell cmd wt shell طرفية اوامر' },
+    { id: 'translate', btnId: '#tool-btn-translate', shortAr: 'ترجمة', shortEn: 'Trans', nameAr: 'مترجم فوري وقاموس أوفلاين (WordWeb)', nameEn: 'Instant Translator & Offline WordWeb', keys: 'translate dictionary wordweb google ترجمة قاموس معنى كلمه' },
   ];
 
   // Safe recursive-descent arithmetic evaluator (no eval / no Function)
@@ -447,10 +447,64 @@
     searchResults.hidden = false;
 
     const mathVal = evalSafeMath(raw);
+    const trMatch = raw.trim().match(/^(?:tr|trans|translate|ترجم|ترجمه|معنى)\s+(.+)$/i);
+    if (trMatch) {
+      const trQuery = trMatch[1].trim();
+      liveSearch.value = '';
+      liveClear.hidden = true;
+      searchResults.hidden = true;
+      toolsSection.hidden = false;
+      grid.hidden = false;
+      window.openIslandTranslator?.(trQuery);
+      return;
+    }
+    const ideaMatch = raw.trim().match(/^(?:فكرة|فكره|ملاحظة|idea|note)\s*[:：\-]?\s*(.+)$/i);
+    const prefixedIdeaText = ideaMatch ? ideaMatch[1].trim() : '';
     const matchedTools = QUICK_TOOLS.filter((t) => t.keys.includes(q) || t.nameAr.toLowerCase().includes(q) || t.nameEn.toLowerCase().includes(q));
     const ar = isAr();
 
+    function saveSpotlightIdea(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      if (window.neuroFocus?.addIdea) {
+        window.neuroFocus.addIdea(clean);
+      } else {
+        try {
+          const list = JSON.parse(localStorage.getItem('hypernova_ideas') || '[]');
+          list.unshift({ id: 'idea-' + Date.now(), text: clean, createdAt: Date.now() });
+          localStorage.setItem('hypernova_ideas', JSON.stringify(list.slice(0, 50)));
+          window.dispatchEvent(new CustomEvent('hypernova:ideas-changed'));
+        } catch {}
+      }
+      window.audioHaptics?.playWoodTap?.();
+      if (typeof showToast === 'function') {
+        showToast('done', ar ? 'تم حفظ الفكرة' : 'Idea Captured', clean, 0, 2600);
+      }
+      liveSearch.value = '';
+      onLiveSearch();
+      window.collapseIsland?.();
+    }
+
+    function appendIdeaCard(text, labelPrefix = '') {
+      const card = document.createElement('div');
+      card.className = 'live-app-item live-idea-item';
+      card.innerHTML = `
+        <span class="live-app-ico live-tool-svg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></span>
+        <div class="live-app-info">
+          <div class="live-app-name">${esc(labelPrefix ? `${labelPrefix} ${text}` : text)}</div>
+          <div class="live-app-sub">${ar ? 'حفظ في صندوق الأفكار (محلياً) لبعد الجلسة' : 'Capture locally to Ideas Inbox for after focus'}</div>
+        </div>
+        <span class="live-app-arrow">↵</span>
+      `;
+      card.addEventListener('click', () => saveSpotlightIdea(text));
+      searchResults.appendChild(card);
+    }
+
     searchResults.innerHTML = '';
+
+    if (prefixedIdeaText) {
+      appendIdeaCard(prefixedIdeaText, ar ? 'حفظ فكرة:' : 'Save idea:');
+    }
 
     if (mathVal !== null) {
       const card = document.createElement('div');
@@ -495,7 +549,7 @@
       searchResults.appendChild(item);
     });
 
-    if (mathVal !== null || matchedTools.length) {
+    if (prefixedIdeaText || mathVal !== null || matchedTools.length) {
       updateResultHighlight();
     }
 
@@ -503,8 +557,13 @@
     if (seq !== searchSeq) return;
     const matched = allApps.filter((a) => a.name.toLowerCase().includes(q)).slice(0, 30);
 
-    if (mathVal === null && !matchedTools.length && !matched.length) {
-      searchResults.innerHTML = `<div class="apps-empty">${ar ? 'لا توجد نتائج مطابقة' : 'No matching applications found'}</div>`;
+    if (!prefixedIdeaText && mathVal === null && !matchedTools.length && !matched.length) {
+      if (raw.trim().length >= 2) {
+        appendIdeaCard(raw.trim(), ar ? 'حفظ كفكرة:' : 'Save as idea:');
+        updateResultHighlight();
+      } else {
+        searchResults.innerHTML = `<div class="apps-empty">${ar ? 'لا توجد نتائج مطابقة' : 'No matching applications found'}</div>`;
+      }
       return;
     }
 
@@ -542,10 +601,39 @@
       searchResults.appendChild(item);
     });
 
+    if (!prefixedIdeaText && raw.trim().length >= 3 && (matched.length > 0 || matchedTools.length > 0)) {
+      appendIdeaCard(raw.trim(), ar ? 'حفظ كفكرة:' : 'Save as idea:');
+    }
+
     updateResultHighlight();
   }
 
-  liveSearch?.addEventListener('input', onLiveSearch);
+  let spotlightIdleTimer = null;
+  let spotlightOpenedAt = 0;
+
+  function cancelSpotlightAutoDismiss() {
+    if (spotlightIdleTimer) {
+      clearTimeout(spotlightIdleTimer);
+      spotlightIdleTimer = null;
+    }
+  }
+
+  function scheduleSpotlightAutoDismiss() {
+    cancelSpotlightAutoDismiss();
+    spotlightOpenedAt = Date.now();
+    spotlightIdleTimer = setTimeout(() => {
+      spotlightIdleTimer = null;
+      const appsActive = $('#island')?.classList.contains('expanded') && $('#v-apps')?.classList.contains('active');
+      if (appsActive && (!liveSearch || !liveSearch.value.trim())) {
+        window.collapseIsland?.();
+      }
+    }, 5000);
+  }
+
+  liveSearch?.addEventListener('input', () => {
+    cancelSpotlightAutoDismiss();
+    onLiveSearch();
+  });
   liveSearch?.addEventListener('keydown', (e) => {
     const items = searchResults?.querySelectorAll('.live-app-item');
     if (e.key === 'ArrowDown' && items?.length) {
@@ -574,13 +662,29 @@
     }
   });
   liveSearch?.addEventListener('pointerdown', () => {
+    cancelSpotlightAutoDismiss();
     bridge.focusInput?.(true);
     setTimeout(() => liveSearch.focus({ preventScroll: true }), 40);
   });
   liveClear?.addEventListener('click', () => {
+    cancelSpotlightAutoDismiss();
     liveSearch.value = '';
     onLiveSearch();
     liveSearch.focus({ preventScroll: true });
+  });
+
+  const appsViewEl = $('#v-apps');
+  appsViewEl?.addEventListener('pointerdown', cancelSpotlightAutoDismiss);
+  appsViewEl?.addEventListener('keydown', cancelSpotlightAutoDismiss);
+  appsViewEl?.addEventListener('wheel', cancelSpotlightAutoDismiss, { passive: true });
+  appsViewEl?.addEventListener('pointermove', () => {
+    if (Date.now() - spotlightOpenedAt > 350) cancelSpotlightAutoDismiss();
+  });
+  window.addEventListener('island:tab', (e) => {
+    if (e.detail?.tab !== 'apps') cancelSpotlightAutoDismiss();
+  });
+  window.addEventListener('island:mode', (e) => {
+    if (e.detail?.mode !== 'expanded') cancelSpotlightAutoDismiss();
   });
 
   window.addEventListener('island:spotlight', () => {
@@ -594,6 +698,7 @@
         liveSearch.select?.();
       }, 45);
     }
+    scheduleSpotlightAutoDismiss();
   });
 
   function renderColorSwatches() {
@@ -630,8 +735,9 @@
       if (res && res.ok) {
         window.showIslandNotification?.({
           app: 'Screenshot',
-          title: isAr() ? '📸 تم التقاط الشاشة وحفظها' : '📸 Screenshot Captured',
+          title: isAr() ? 'تم التقاط الشاشة وحفظها' : 'Screenshot Captured',
           message: res.name || (isAr() ? 'تمت الإضافة للرف الذكي والحافظة' : 'Saved to Shelf & Clipboard'),
+          filePath: res.path || '',
           ms: 4500,
         });
         return;
@@ -644,7 +750,7 @@
     const ar = isAr();
     for (let s = 3; s >= 1; s--) {
       if (typeof showToast === 'function') {
-        showToast('snip', ar ? '📸 تصوير بعد...' : '📸 Capturing in...', `${s}s`, 0, 950);
+        showToast('snip', ar ? 'تصوير بعد...' : 'Capturing in...', `${s}s`, 0, 950);
       }
       await new Promise((r) => setTimeout(r, 950));
     }
@@ -655,8 +761,9 @@
       if (res && res.ok) {
         window.showIslandNotification?.({
           app: 'Screenshot',
-          title: ar ? '⏱️ تم التقاط اللقطة المؤجلة' : '⏱️ Delayed Snip Captured',
+          title: ar ? 'تم التقاط اللقطة المؤجلة' : 'Delayed Snip Captured',
           message: res.name || (ar ? 'تمت الإضافة للرف الذكي والحافظة' : 'Saved to Shelf & Clipboard'),
+          filePath: res.path || '',
           ms: 4500,
         });
         return;
@@ -665,8 +772,27 @@
     bridge.shotToShelf?.();
   });
   $('#tool-btn-color')?.addEventListener('click', async () => {
-    if (typeof window.EyeDropper === 'function') {
-      try {
+    window.collapseIsland?.();
+    await new Promise((r) => setTimeout(r, 90));
+    try {
+      if (typeof bridge.pickColor === 'function') {
+        const res = await bridge.pickColor();
+        if (res?.ok && res.hex) {
+          const hex = res.hex.toUpperCase();
+          bridge.copyText?.(hex);
+          pickedColors = [hex, ...pickedColors.filter((c) => c !== hex)].slice(0, 5);
+          renderColorSwatches();
+          window.showIslandNotification?.({
+            app: 'Color Picker',
+            title: isAr() ? `تم نسخ اللون ${hex}` : `Copied ${hex}`,
+            message: isAr() ? 'تم حفظ كود اللون HEX في الحافظة والأدوات' : 'HEX color copied to clipboard & recent swatches',
+            ms: 4000,
+          });
+          return;
+        }
+        if (res?.canceled) return;
+      }
+      if (typeof window.EyeDropper === 'function') {
         const res = await new window.EyeDropper().open();
         if (res?.sRGBHex) {
           const hex = res.sRGBHex.toUpperCase();
@@ -675,29 +801,297 @@
           renderColorSwatches();
           window.showIslandNotification?.({
             app: 'Color Picker',
-            title: isAr() ? `🎨 تم نسخ اللون ${hex}` : `🎨 Copied ${hex}`,
+            title: isAr() ? `تم نسخ اللون ${hex}` : `Copied ${hex}`,
             message: isAr() ? 'تم حفظ كود اللون HEX في الحافظة والأدوات' : 'HEX color copied to clipboard & recent swatches',
             ms: 4000,
           });
           return;
         }
-      } catch {
-        return;
       }
-    }
-    window.showIslandNotification?.({
-      app: 'Color Picker',
-      title: isAr() ? '🎨 منتقي الألوان' : '🎨 Color Picker',
-      message: isAr() ? 'انسخ كود أي لون HEX/RGB من الحافظة ليظهر تلقائياً' : 'Copy any HEX/RGB color to preview it in the Island',
-      ms: 4500,
-    });
+    } catch {}
   });
   $('#tool-btn-calc')?.addEventListener('click', () => {
     bridge.launchTool?.('calc');
     window.collapseIsland?.();
   });
-  $('#tool-btn-terminal')?.addEventListener('click', () => {
-    bridge.launchTool?.('terminal');
-    window.collapseIsland?.();
+
+  // ---------- Inline Google Translate + Offline EN <-> AR WordWeb Dictionary ----------
+  const trPanel = $('#apps-translate-panel');
+  const trInput = $('#tr-input');
+  const trClose = $('#tr-close');
+  const trBadge = $('#tr-badge');
+  const trSrc = $('#tr-src');
+  const trTgt = $('#tr-tgt');
+  const trSwap = $('#tr-swap');
+  const trCopy = $('#tr-copy');
+  const trResult = $('#tr-result');
+  const trWordWeb = $('#tr-wordweb');
+
+  // Compact Offline EN <-> AR WordWeb Lexicon (POS, definition, synonyms, Arabic meanings)
+  const OFFLINE_DICT = {
+    hello: { ar: 'مرحباً / أهلاً', pos: 'interj', def: 'An expression of greeting', syn: 'hi, greetings, welcome' },
+    welcome: { ar: 'أهلاً وسهلاً / ترحيب', pos: 'noun/verb', def: 'Greet gladly or receive with warmth', syn: 'greet, embrace, reception' },
+    world: { ar: 'العالم / الدنيا', pos: 'noun', def: 'The earth, together with all of its countries and peoples', syn: 'earth, globe, planet' },
+    time: { ar: 'الوقت / الزمن', pos: 'noun', def: 'Indefinite continued progress of existence and events', syn: 'duration, moment, era' },
+    day: { ar: 'يوم / نهار', pos: 'noun', def: 'A period of twenty-four hours', syn: 'date, daytime, period' },
+    today: { ar: 'اليوم', pos: 'adv/noun', def: 'On or in the course of this present day', syn: 'now, currently' },
+    tomorrow: { ar: 'غداً', pos: 'adv/noun', def: 'On the day after today', syn: 'next day, future' },
+    yesterday: { ar: 'أمس / البارحة', pos: 'adv/noun', def: 'On the day before today', syn: 'past, previous day' },
+    morning: { ar: 'الصباح', pos: 'noun', def: 'The period of time between midnight and noon', syn: 'dawn, sunrise, forenoon' },
+    night: { ar: 'الليل / المساء', pos: 'noun', def: 'The period of darkness in each twenty-four hours', syn: 'evening, darkness, dusk' },
+    work: { ar: 'عمل / يعمل', pos: 'noun/verb', def: 'Activity involving mental or physical effort done to achieve a purpose', syn: 'labor, task, job, effort' },
+    focus: { ar: 'تركيز / يركّز', pos: 'noun/verb', def: 'The center of interest or activity; pay particular attention to', syn: 'concentration, attention, center' },
+    study: { ar: 'دراسة / يدرس', pos: 'noun/verb', def: 'Devote time and attention to acquiring knowledge', syn: 'learn, research, examine' },
+    book: { ar: 'كتاب', pos: 'noun', def: 'A written or printed work consisting of pages', syn: 'volume, publication, tome' },
+    knowledge: { ar: 'معرفة / علم', pos: 'noun', def: 'Facts, information, and skills acquired by a person', syn: 'wisdom, learning, understanding' },
+    science: { ar: 'علم / علوم', pos: 'noun', def: 'Systematic study of the structure and behavior of the physical world', syn: 'research, discipline, knowledge' },
+    code: { ar: 'كود / شيفرة برمجية', pos: 'noun/verb', def: 'Program instructions or system of symbols', syn: 'program, script, cipher' },
+    software: { ar: 'برمجيات / برنامج', pos: 'noun', def: 'The programs and other operating information used by a computer', syn: 'application, program, system' },
+    system: { ar: 'نظام', pos: 'noun', def: 'A set of things working together as parts of a mechanism or network', syn: 'structure, framework, network' },
+    data: { ar: 'بيانات / معلومات', pos: 'noun', def: 'Facts and statistics collected together for reference or analysis', syn: 'information, facts, figures' },
+    network: { ar: 'شبكة', pos: 'noun', def: 'A group or system of interconnected people or things', syn: 'grid, web, system' },
+    fast: { ar: 'سريع', pos: 'adj/adv', def: 'Moving or capable of moving at high speed', syn: 'quick, rapid, swift, speedy' },
+    slow: { ar: 'بطيء', pos: 'adj', def: 'Moving or operating at a low speed', syn: 'unhurried, gradual, sluggish' },
+    smart: { ar: 'ذكي / أنيق', pos: 'adj', def: 'Having or showing a quick-witted intelligence', syn: 'intelligent, clever, bright, sharp' },
+    clean: { ar: 'نظيف / نقي', pos: 'adj/verb', def: 'Free from dirt, marks, or unwanted matter', syn: 'pure, tidy, spotless, clear' },
+    clear: { ar: 'واضح / صافٍ', pos: 'adj/verb', def: 'Easy to perceive, understand, or interpret', syn: 'transparent, obvious, lucid' },
+    light: { ar: 'ضوء / خفيف / فاتح', pos: 'noun/adj', def: 'Natural agent that stimulates sight and makes things visible', syn: 'brightness, glow, illumination' },
+    dark: { ar: 'داكن / ظلام', pos: 'adj/noun', def: 'With little or no light', syn: 'dim, shadowy, gloomy, night' },
+    water: { ar: 'ماء / مياه', pos: 'noun', def: 'A transparent, odorless, tasteless liquid essential for life', syn: 'aqua, liquid, H2O' },
+    coffee: { ar: 'قهوة', pos: 'noun', def: 'A hot drink made from the roasted and ground seeds of a tropical shrub', syn: 'espresso, brew, java' },
+    prayer: { ar: 'صلاة / دعاء', pos: 'noun', def: 'A solemn request for help or expression of thanks addressed to God', syn: 'worship, devotion, supplication' },
+    peace: { ar: 'سلام / سكينة', pos: 'noun', def: 'Freedom from disturbance; tranquility', syn: 'harmony, calm, serenity' },
+    heart: { ar: 'قلب / فؤاد', pos: 'noun', def: 'The central or innermost part; organ pumping blood', syn: 'core, soul, spirit, center' },
+    mind: { ar: 'عقل / ذهن', pos: 'noun', def: 'The element of a person that enables them to be aware and think', syn: 'intellect, brain, reason' },
+    idea: { ar: 'فكرة', pos: 'noun', def: 'A thought or suggestion as to a possible course of action', syn: 'concept, thought, notion, plan' },
+    plan: { ar: 'خطة / يخطط', pos: 'noun/verb', def: 'A detailed proposal for doing or achieving something', syn: 'strategy, scheme, design, project' },
+    goal: { ar: 'هدف / غاية', pos: 'noun', def: 'The object of a person\'s ambition or effort; an aim or desired result', syn: 'objective, target, purpose, aim' },
+    success: { ar: 'نجاح / توفيق', pos: 'noun', def: 'The accomplishment of an aim or purpose', syn: 'triumph, achievement, victory' },
+    build: { ar: 'يبني / بناء', pos: 'verb/noun', def: 'Construct by putting parts or material together', syn: 'construct, create, assemble' },
+    create: { ar: 'ينشئ / يبتكر', pos: 'verb', def: 'Bring something into existence', syn: 'produce, design, invent, make' },
+    update: { ar: 'تحديث / يحدّث', pos: 'noun/verb', def: 'Make something more modern or up to date', syn: 'upgrade, refresh, modernize' },
+    search: { ar: 'بحث / يبحث', pos: 'noun/verb', def: 'Try to find something by looking or otherwise seeking carefully', syn: 'seek, explore, query, hunt' },
+    file: { ar: 'ملف', pos: 'noun', def: 'A folder or box for holding loose papers or digital data', syn: 'document, record, archive' },
+    folder: { ar: 'مجلد', pos: 'noun', def: 'A folding cover or digital directory for storing files', syn: 'directory, binder, portfolio' },
+    window: { ar: 'نافذة', pos: 'noun', def: 'An opening in a wall or a framed area on a display screen', syn: 'pane, viewport, frame' },
+    screen: { ar: 'شاشة', pos: 'noun', def: 'A flat panel or area on an electronic device on which images appear', syn: 'display, monitor, panel' },
+    sound: { ar: 'صوت', pos: 'noun/adj', def: 'Vibrations that travel through the air and can be heard', syn: 'audio, tone, noise, voice' },
+    silent: { ar: 'صامت / هادئ', pos: 'adj', def: 'Not making or accompanied by any sound', syn: 'quiet, mute, still, hushed' },
+    weather: { ar: 'الطقس / الجو', pos: 'noun', def: 'The state of the atmosphere at a place and time', syn: 'climate, forecast, conditions' },
+    rain: { ar: 'مطر / تمطر', pos: 'noun/verb', def: 'Moisture condensed from the atmosphere that falls visibly in drops', syn: 'shower, downpour, precipitation' },
+    sun: { ar: 'شمس', pos: 'noun', def: 'The star around which the earth orbits', syn: 'daystar, sunlight, sunshine' },
+    moon: { ar: 'قمر', pos: 'noun', def: 'The natural satellite of the earth', syn: 'lunar orb, crescent, satellite' },
+    friend: { ar: 'صديق / رفيق', pos: 'noun', def: 'A person whom one knows and with whom one has a bond of mutual affection', syn: 'companion, ally, buddy, mate' },
+    help: { ar: 'مساعدة / يساعد', pos: 'noun/verb', def: 'Make it easier for someone to do something by offering aid', syn: 'assist, support, aid, guide' },
+    good: { ar: 'جيد / طيب / خير', pos: 'adj/noun', def: 'To be desired or approved of; having required qualities', syn: 'fine, excellent, great, worthy' },
+    great: { ar: 'عظيم / رائع', pos: 'adj', def: 'Of an extent, amount, or intensity considerably above the normal', syn: 'grand, remarkable, awesome' },
+    beautiful: { ar: 'جميل / بديع', pos: 'adj', def: 'Pleasing the senses or mind aesthetically', syn: 'lovely, graceful, stunning, elegant' },
+    strong: { ar: 'قوي / متين', pos: 'adj', def: 'Having the power to move heavy weights or perform demanding tasks', syn: 'powerful, sturdy, mighty, resilient' },
+    easy: { ar: 'سهل / يسير', pos: 'adj', def: 'Achieved without great effort; presenting few difficulties', syn: 'simple, effortless, smooth' },
+    hard: { ar: 'صعب / صلب', pos: 'adj', def: 'Requiring a great deal of endurance or effort; solid and firm', syn: 'difficult, tough, firm, challenging' },
+    new: { ar: 'جديد / حديث', pos: 'adj', def: 'Not existing before; made, introduced, or discovered recently', syn: 'fresh, modern, novel, recent' },
+    old: { ar: 'قديم / عتيق', pos: 'adj', def: 'Having lived for a long time; no longer young', syn: 'ancient, vintage, aged, classic' },
+    open: { ar: 'مفتوح / يفتح', pos: 'adj/verb', def: 'Allowing access, passage, or a view through an empty space', syn: 'unlock, unseal, accessible' },
+    close: { ar: 'يغلق / قريب', pos: 'verb/adj', def: 'Move so as to cover an opening; only a short distance away', syn: 'shut, seal, near, adjacent' },
+    start: { ar: 'يبدأ / بداية', pos: 'verb/noun', def: 'Come into being; begin or be reckoned from a particular point', syn: 'begin, launch, initiate, outset' },
+    stop: { ar: 'يتوقف / إيقاف', pos: 'verb/noun', def: 'Come to an end; cease to happen', syn: 'halt, pause, cease, finish' },
+    change: { ar: 'تغيير / يغيّر', pos: 'noun/verb', def: 'Make or become different', syn: 'modify, alter, transform, shift' },
+    translate: { ar: 'يترجم / ترجمة', pos: 'verb', def: 'Express the sense of words or text in another language', syn: 'interpret, render, convert' },
+    language: { ar: 'لغة / لسان', pos: 'noun', def: 'The method of human communication, either spoken or written', syn: 'tongue, speech, dialect' },
+    word: { ar: 'كلمة / لفظ', pos: 'noun', def: 'A single distinct meaningful element of speech or writing', syn: 'term, expression, vocable' },
+    meaning: { ar: 'معنى / دلالة', pos: 'noun', def: 'What is meant by a word, text, concept, or action', syn: 'definition, sense, significance' },
+    question: { ar: 'سؤال / مسألة', pos: 'noun/verb', def: 'A sentence worded or expressed so as to elicit information', syn: 'inquiry, query, issue' },
+    answer: { ar: 'إجابة / جواب', pos: 'noun/verb', def: 'A thing said, written, or done to deal with or as a reaction to a question', syn: 'reply, response, solution' },
+    truth: { ar: 'حقيقة / صدق', pos: 'noun', def: 'The quality or state of being true', syn: 'fact, reality, veracity' },
+    hope: { ar: 'أمل / رجاء', pos: 'noun/verb', def: 'A feeling of expectation and desire for a certain thing to happen', syn: 'aspiration, optimism, faith' },
+    love: { ar: 'حب / مودة', pos: 'noun/verb', def: 'An intense feeling of deep affection', syn: 'affection, warmth, devotion' },
+    home: { ar: 'منزل / وطن', pos: 'noun', def: 'The place where one lives permanently', syn: 'house, residence, dwelling' },
+    road: { ar: 'طريق / سبيل', pos: 'noun', def: 'A wide way leading from one place to another', syn: 'path, route, street, way' },
+    island: { ar: 'جزيرة', pos: 'noun', def: 'A piece of land surrounded by water', syn: 'isle, atoll, sanctuary' }
+  };
+
+  // Build reverse AR -> EN lookup index automatically
+  const OFFLINE_AR_TO_EN = {};
+  for (const [enWord, entry] of Object.entries(OFFLINE_DICT)) {
+    const parts = entry.ar.split(/[\/،,]+/).map((s) => s.trim());
+    for (const p of parts) {
+      if (!p) continue;
+      const norm = p.replace(/^ال/, '');
+      if (!OFFLINE_AR_TO_EN[p]) OFFLINE_AR_TO_EN[p] = { en: enWord, ...entry };
+      if (norm && !OFFLINE_AR_TO_EN[norm]) OFFLINE_AR_TO_EN[norm] = { en: enWord, ...entry };
+    }
+  }
+
+  function lookupOfflineWord(rawText) {
+    const clean = String(rawText || '').trim().toLowerCase().replace(/^[.,!?;:"'()[\]{}]+|[.,!?;:"'()[\]{}]+$/g, '');
+    if (!clean || /\s/.test(clean)) return null;
+    if (OFFLINE_DICT[clean]) return { dir: 'en-ar', word: clean, ...OFFLINE_DICT[clean] };
+    // Simple English stemming (-s, -es, -ing, -ed)
+    const stems = [
+      clean.replace(/s$/, ''),
+      clean.replace(/es$/, ''),
+      clean.replace(/ing$/, ''),
+      clean.replace(/ing$/, 'e'),
+      clean.replace(/ed$/, ''),
+      clean.replace(/ed$/, 'e'),
+    ];
+    for (const st of stems) {
+      if (st && st.length >= 3 && OFFLINE_DICT[st]) {
+        return { dir: 'en-ar', word: st, ...OFFLINE_DICT[st] };
+      }
+    }
+    const arClean = clean.replace(/[ًٌٍَُِّْ]/g, '');
+    const arNoAl = arClean.replace(/^ال/, '');
+    if (OFFLINE_AR_TO_EN[arClean]) return { dir: 'ar-en', word: OFFLINE_AR_TO_EN[arClean].en, ...OFFLINE_AR_TO_EN[arClean] };
+    if (OFFLINE_AR_TO_EN[arNoAl]) return { dir: 'ar-en', word: OFFLINE_AR_TO_EN[arNoAl].en, ...OFFLINE_AR_TO_EN[arNoAl] };
+    return null;
+  }
+
+  function isArabicScript(str) {
+    return /[\u0600-\u06FF]/.test(str || '');
+  }
+
+  function resolveTargetLang(text) {
+    const selTgt = trTgt?.value || 'auto';
+    if (selTgt !== 'auto') return selTgt;
+    const prefTgt = window.state?.features?.translateTargetLang || 'ar';
+    const inputIsAr = isArabicScript(text);
+    if (prefTgt === 'ar' && inputIsAr) return 'en';
+    if (prefTgt === 'en' && !inputIsAr && /^[a-zA-Z\s.,!?'-]+$/.test(text)) return 'ar';
+    return prefTgt;
+  }
+
+  let trTimer = null;
+  let trSeq = 0;
+
+  async function runTranslate(immediate = false) {
+    if (!trInput || !trResult) return;
+    const text = trInput.value.trim();
+    if (!text) {
+      trResult.textContent = isAr() ? 'اكتب كلمة أو جملة للترجمة الفورية...' : 'Type a word or sentence to translate...';
+      if (trWordWeb) trWordWeb.hidden = true;
+      if (trBadge) { trBadge.textContent = 'WordWeb'; trBadge.classList.remove('is-online'); }
+      return;
+    }
+
+    const tl = resolveTargetLang(text);
+    const sl = trSrc?.value || 'auto';
+    const hit = lookupOfflineWord(text);
+
+    // Instant offline WordWeb dictionary hit for single EN/AR words
+    if (hit && ((hit.dir === 'en-ar' && tl === 'ar') || (hit.dir === 'ar-en' && tl === 'en'))) {
+      trResult.textContent = hit.dir === 'en-ar' ? hit.ar : `${hit.word} (${hit.ar})`;
+      if (trBadge) { trBadge.textContent = 'Offline · WordWeb'; trBadge.classList.remove('is-online'); }
+      if (trWordWeb) {
+        trWordWeb.hidden = false;
+        trWordWeb.innerHTML = `<span class="tr-pos-tag">${esc(hit.pos)}</span><span class="tr-ww-def" title="${esc(hit.def)} · Syn: ${esc(hit.syn)}">${esc(hit.def)} · <b>Syn:</b> ${esc(hit.syn)}</span>`;
+      }
+    }
+
+    const mySeq = ++trSeq;
+    clearTimeout(trTimer);
+    trTimer = setTimeout(async () => {
+      try {
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&dt=bd&q=${encodeURIComponent(text)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (mySeq !== trSeq) return;
+        const translated = Array.isArray(data?.[0])
+          ? data[0].map((seg) => seg?.[0] || '').join('').trim()
+          : '';
+        if (translated) {
+          trResult.textContent = hit && hit.dir === 'en-ar' && tl === 'ar' && translated !== hit.ar
+            ? `${translated} · (${hit.ar})`
+            : translated;
+          if (trBadge) {
+            trBadge.textContent = hit ? 'Google + WordWeb' : 'Google Translate';
+            trBadge.classList.add('is-online');
+          }
+        }
+        // Extract Google dictionary POS + synonyms if not already in offline WordWeb
+        if (!hit && Array.isArray(data?.[1]) && data[1].length > 0 && trWordWeb) {
+          const dictEntry = data[1][0];
+          const pos = dictEntry?.[0] || 'word';
+          const terms = Array.isArray(dictEntry?.[1]) ? dictEntry[1].slice(0, 5).join(', ') : '';
+          if (terms) {
+            trWordWeb.hidden = false;
+            trWordWeb.innerHTML = `<span class="tr-pos-tag">${esc(pos)}</span><span class="tr-ww-def">${esc(terms)}</span>`;
+          }
+        } else if (!hit && trWordWeb) {
+          trWordWeb.hidden = true;
+        }
+      } catch {
+        // Offline fallback: if phrase has multiple words, translate word-by-word using offline dictionary
+        if (mySeq !== trSeq) return;
+        if (!hit) {
+          const words = text.split(/\s+/);
+          const mapped = words.map((w) => {
+            const h = lookupOfflineWord(w);
+            if (!h) return w;
+            return h.dir === 'en-ar' ? h.ar.split('/')[0].trim() : h.word;
+          });
+          trResult.textContent = mapped.join(' ');
+          if (trBadge) { trBadge.textContent = 'Offline Dict'; trBadge.classList.remove('is-online'); }
+          if (trWordWeb) trWordWeb.hidden = true;
+        }
+      }
+    }, immediate ? 10 : 180);
+  }
+
+  function openTranslatorPanel(initialText = '') {
+    if (!trPanel) return;
+    trPanel.hidden = false;
+    if (initialText && trInput) trInput.value = initialText;
+    runTranslate(true);
+    bridge.focusInput?.(true);
+    setTimeout(() => trInput?.focus({ preventScroll: true }), 40);
+  }
+
+  $('#tool-btn-translate')?.addEventListener('click', () => {
+    if (!trPanel) return;
+    const nextOpen = trPanel.hidden;
+    trPanel.hidden = !nextOpen;
+    if (nextOpen) {
+      runTranslate(true);
+      bridge.focusInput?.(true);
+      setTimeout(() => trInput?.focus({ preventScroll: true }), 40);
+    }
   });
+  trClose?.addEventListener('click', () => {
+    if (trPanel) trPanel.hidden = true;
+  });
+  trInput?.addEventListener('pointerdown', () => {
+    cancelSpotlightAutoDismiss();
+    bridge.focusInput?.(true);
+    setTimeout(() => trInput.focus({ preventScroll: true }), 30);
+  });
+  trInput?.addEventListener('input', () => runTranslate(false));
+  trSrc?.addEventListener('change', () => runTranslate(true));
+  trTgt?.addEventListener('change', () => runTranslate(true));
+  trSwap?.addEventListener('click', () => {
+    if (!trSrc || !trTgt) return;
+    const curText = trInput?.value?.trim() || '';
+    let s = trSrc.value;
+    let t = trTgt.value;
+    if (s === 'auto') s = isArabicScript(curText) ? 'ar' : 'en';
+    if (t === 'auto') t = resolveTargetLang(curText);
+    trSrc.value = t;
+    trTgt.value = s;
+    const prevOut = trResult?.textContent?.trim();
+    if (prevOut && prevOut !== '—' && !prevOut.includes('...') && trInput) {
+      trInput.value = prevOut.split(' · ')[0].trim();
+    }
+    runTranslate(true);
+  });
+  trCopy?.addEventListener('click', () => {
+    const out = trResult?.textContent?.trim() || '';
+    if (!out || out === '—') return;
+    bridge.copyText?.(out);
+    window.audioHaptics?.playWoodTap?.();
+    if (typeof showToast === 'function') {
+      showToast('copied', isAr() ? 'تم نسخ الترجمة' : 'Translation Copied', out, 0, 2200);
+    }
+  });
+  window.openIslandTranslator = openTranslatorPanel;
 })();

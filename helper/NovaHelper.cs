@@ -42,42 +42,158 @@ interface IMMDeviceEnumerator {
 class MMDeviceEnumeratorComObject { }
 
 static class Audio {
+  static IAudioEndpointVolume _cached;
+  static readonly object _lock = new object();
   static IAudioEndpointVolume Vol() {
-    var en = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
-    IMMDevice dev;
-    Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0, 1, out dev));
-    Guid iid = typeof(IAudioEndpointVolume).GUID;
-    object o;
-    Marshal.ThrowExceptionForHR(dev.Activate(ref iid, 23, 0, out o));
-    return (IAudioEndpointVolume)o;
+    lock (_lock) {
+      if (_cached != null) return _cached;
+      var en = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
+      IMMDevice dev;
+      Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0, 1, out dev));
+      Guid iid = typeof(IAudioEndpointVolume).GUID;
+      object o;
+      Marshal.ThrowExceptionForHR(dev.Activate(ref iid, 23, 0, out o));
+      _cached = (IAudioEndpointVolume)o;
+      return _cached;
+    }
   }
-  public static float GetVolume() { float v; Marshal.ThrowExceptionForHR(Vol().GetMasterVolumeLevelScalar(out v)); return v; }
-  public static void SetVolume(float v) { Marshal.ThrowExceptionForHR(Vol().SetMasterVolumeLevelScalar(v, Guid.Empty)); }
-  public static bool GetMute() { bool m; Marshal.ThrowExceptionForHR(Vol().GetMute(out m)); return m; }
-  public static void SetMute(bool m) { Marshal.ThrowExceptionForHR(Vol().SetMute(m, Guid.Empty)); }
+  static void Reset() { lock (_lock) { _cached = null; } }
+  public static float GetVolume() {
+    try { float v; Marshal.ThrowExceptionForHR(Vol().GetMasterVolumeLevelScalar(out v)); return v; }
+    catch { Reset(); float v; Marshal.ThrowExceptionForHR(Vol().GetMasterVolumeLevelScalar(out v)); return v; }
+  }
+  public static void SetVolume(float v) {
+    try { Marshal.ThrowExceptionForHR(Vol().SetMasterVolumeLevelScalar(v, Guid.Empty)); }
+    catch { Reset(); Marshal.ThrowExceptionForHR(Vol().SetMasterVolumeLevelScalar(v, Guid.Empty)); }
+  }
+  public static bool GetMute() {
+    try { bool m; Marshal.ThrowExceptionForHR(Vol().GetMute(out m)); return m; }
+    catch { Reset(); bool m; Marshal.ThrowExceptionForHR(Vol().GetMute(out m)); return m; }
+  }
+  public static void SetMute(bool m) {
+    try { Marshal.ThrowExceptionForHR(Vol().SetMute(m, Guid.Empty)); }
+    catch { Reset(); Marshal.ThrowExceptionForHR(Vol().SetMute(m, Guid.Empty)); }
+  }
 }
 
 static class Win {
 
   [DllImport("shell32.dll")] public static extern void SHChangeNotify(int e, int f, IntPtr a, IntPtr b);
   [DllImport("wininet.dll")] public static extern bool InternetSetOption(IntPtr h, int o, IntPtr b, int l);
+  [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+  public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+  public static void BroadcastPolicyChange() {
+    try {
+      UIntPtr res;
+      SendMessageTimeout(new IntPtr(-1), 0x001A, UIntPtr.Zero, "Policy", 0x0002, 120, out res);
+    } catch { }
+  }
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongPtr")] static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hWnd);
 
-  public static void SetDesktopIcons(bool hide) {
+  static IntPtr _watchedIslandHwnd = IntPtr.Zero;
+  static int _watchdogStarted = 0;
+
+  static bool IsTaskbarOrTrayWindow(IntPtr h) {
+    if (h == IntPtr.Zero || !IsWindowVisible(h)) return false;
+    var sb = new StringBuilder(128);
+    if (GetClassName(h, sb, sb.Capacity) <= 0) return false;
+    string cls = sb.ToString();
+    return cls == "Shell_TrayWnd"
+      || cls == "Shell_SecondaryTrayWnd"
+      || cls == "TaskListThumbnailWnd"
+      || cls == "NotifyIconOverflowWindow";
+  }
+
+  static bool IsIslandBehindTaskbar(IntPtr hwnd) {
+    if (hwnd == IntPtr.Zero || !IsWindow(hwnd) || !IsWindowVisible(hwnd)) return false;
+    long exStyle = GetWindowLongPtr64(hwnd, -20).ToInt64();
+    if ((exStyle & 0x8L) == 0) return true; // Lost WS_EX_TOPMOST
+    IntPtr cur = hwnd;
+    for (int i = 0; i < 32; i++) {
+      cur = GetWindow(cur, 3); // GW_HWNDPREV
+      if (cur == IntPtr.Zero) break;
+      if (IsTaskbarOrTrayWindow(cur)) return true;
+    }
+    return false;
+  }
+
+  public static void SyncTopmostWatchdog(IntPtr hwnd) {
+    if (hwnd != IntPtr.Zero) _watchedIslandHwnd = hwnd;
+    if (_watchedIslandHwnd == IntPtr.Zero) return;
+    if (Interlocked.CompareExchange(ref _watchdogStarted, 1, 0) != 0) return;
+    var t = new Thread(() => {
+      while (true) {
+        Thread.Sleep(500);
+        try {
+          IntPtr target = _watchedIslandHwnd;
+          if (target == IntPtr.Zero || !IsWindow(target) || !IsWindowVisible(target)) continue;
+          if (!IsIslandBehindTaskbar(target)) continue;
+          bool fs = false;
+          try { fs = IsFullscreen(); } catch { fs = false; }
+          if (fs) continue;
+          EnsureTopmost(target);
+        } catch { }
+      }
+    });
+    t.IsBackground = true;
+    t.Start();
+  }
+
+  static readonly object _dfLock = new object();
+  static bool _dfPacDirty = false;
+  static bool _dfHadPac = false;
+  static string _dfOrigPac = "";
+  static bool _dfIconsDirty = false;
+  static bool _dfHadIcons = false;
+  static int _dfOrigIcons = 0;
+
+  public static void ReadDeepFocusRegistry(out bool hasPac, out string pacUrl, out bool hasIcons, out int iconsVal) {
+    hasPac = false;
+    pacUrl = "";
+    hasIcons = false;
+    iconsVal = 0;
+    try {
+      using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings", false)) {
+        if (k != null) {
+          object v = k.GetValue("AutoConfigURL", null);
+          if (v != null) {
+            hasPac = true;
+            pacUrl = v.ToString() ?? "";
+          }
+        }
+      }
+    } catch { }
+    try {
+      using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", false)) {
+        if (k != null) {
+          object v = k.GetValue("HideIcons", null);
+          if (v != null) {
+            hasIcons = true;
+            try { iconsVal = Convert.ToInt32(v); } catch { iconsVal = 0; }
+          }
+        }
+      }
+    } catch { }
+  }
+
+  public static void RestoreDesktopIconsExact(bool hadIcons, int iconsVal) {
     try {
       using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", true)) {
         if (k != null) {
-          k.SetValue("HideIcons", hide ? 1 : 0, Microsoft.Win32.RegistryValueKind.DWord);
+          if (hadIcons) k.SetValue("HideIcons", iconsVal, Microsoft.Win32.RegistryValueKind.DWord);
+          else k.DeleteValue("HideIcons", false);
         }
       }
       SHChangeNotify(0x08000000, 0x1000, IntPtr.Zero, IntPtr.Zero);
     } catch { }
   }
 
-  public static void SetPacProxy(bool enable, string pacUrl) {
+  public static void RestorePacProxyExact(bool hadPac, string pacUrl) {
     try {
       using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings", true)) {
         if (k != null) {
-          if (enable && !string.IsNullOrEmpty(pacUrl)) {
+          if (hadPac && !string.IsNullOrEmpty(pacUrl)) {
             k.SetValue("AutoConfigURL", pacUrl, Microsoft.Win32.RegistryValueKind.String);
           } else {
             k.DeleteValue("AutoConfigURL", false);
@@ -89,9 +205,118 @@ static class Win {
     } catch { }
   }
 
+  public static void RestoreDeepFocusIfDirty() {
+    lock (_dfLock) {
+      if (_dfPacDirty) {
+        RestorePacProxyExact(_dfHadPac, _dfOrigPac);
+        _dfPacDirty = false;
+      }
+      if (_dfIconsDirty) {
+        RestoreDesktopIconsExact(_dfHadIcons, _dfOrigIcons);
+        _dfIconsDirty = false;
+      }
+    }
+  }
+
+  public static void ApplyDfRestoreTokensLocked(string pacToken, string iconsToken) {
+    lock (_dfLock) {
+      bool hadPac = false;
+      string origPac = "";
+      if (!string.IsNullOrEmpty(pacToken) && pacToken != "__NONE__") {
+        try {
+          origPac = Encoding.UTF8.GetString(Convert.FromBase64String(pacToken));
+          hadPac = true;
+        } catch {
+          hadPac = false;
+          origPac = "";
+        }
+      }
+      RestorePacProxyExact(hadPac, origPac);
+      _dfPacDirty = false;
+
+      bool hadIcons = false;
+      int origIcons = 0;
+      if (!string.IsNullOrEmpty(iconsToken) && iconsToken != "__NONE__") {
+        int parsed;
+        if (int.TryParse(iconsToken, out parsed)) {
+          hadIcons = true;
+          origIcons = parsed;
+        }
+      }
+      RestoreDesktopIconsExact(hadIcons, origIcons);
+      _dfIconsDirty = false;
+    }
+  }
+
+  public static void SetDesktopIcons(bool hide) {
+    lock (_dfLock) {
+      if (hide) {
+        if (!_dfIconsDirty) {
+          bool hp, hi; string pu; int iv;
+          ReadDeepFocusRegistry(out hp, out pu, out hi, out iv);
+          _dfHadIcons = hi;
+          _dfOrigIcons = iv;
+          _dfIconsDirty = true;
+        }
+        try {
+          using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", true)) {
+            if (k != null) {
+              k.SetValue("HideIcons", 1, Microsoft.Win32.RegistryValueKind.DWord);
+            }
+          }
+          SHChangeNotify(0x08000000, 0x1000, IntPtr.Zero, IntPtr.Zero);
+        } catch { }
+      } else {
+        if (_dfIconsDirty) {
+          RestoreDesktopIconsExact(_dfHadIcons, _dfOrigIcons);
+          _dfIconsDirty = false;
+        } else {
+          RestoreDesktopIconsExact(true, 0);
+        }
+      }
+    }
+  }
+
+  public static void SetPacProxy(bool enable, string pacUrl) {
+    lock (_dfLock) {
+      if (enable && !string.IsNullOrEmpty(pacUrl)) {
+        if (!_dfPacDirty) {
+          bool hp, hi; string pu; int iv;
+          ReadDeepFocusRegistry(out hp, out pu, out hi, out iv);
+          // Avoid capturing our own local PAC server if re-invoked cleanly
+          if (hp && pu.IndexOf("127.0.0.1:28472", StringComparison.OrdinalIgnoreCase) >= 0) {
+            _dfHadPac = false;
+            _dfOrigPac = "";
+          } else {
+            _dfHadPac = hp;
+            _dfOrigPac = pu;
+          }
+          _dfPacDirty = true;
+        }
+        try {
+          using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings", true)) {
+            if (k != null) {
+              k.SetValue("AutoConfigURL", pacUrl, Microsoft.Win32.RegistryValueKind.String);
+            }
+          }
+          InternetSetOption(IntPtr.Zero, 39, IntPtr.Zero, 0);
+          InternetSetOption(IntPtr.Zero, 37, IntPtr.Zero, 0);
+        } catch { }
+      } else {
+        if (_dfPacDirty) {
+          RestorePacProxyExact(_dfHadPac, _dfOrigPac);
+          _dfPacDirty = false;
+        } else {
+          RestorePacProxyExact(false, "");
+        }
+      }
+    }
+  }
+
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public int dwFlags; }
   [DllImport("user32.dll", SetLastError = true)] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
   public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
   public const uint SWP_NOSIZE = 0x0001;
   public const uint SWP_NOMOVE = 0x0002;
@@ -102,6 +327,10 @@ static class Win {
   public static bool EnsureTopmost(IntPtr hwnd) {
     if (hwnd == IntPtr.Zero) return false;
     try {
+      IntPtr owner = GetWindow(hwnd, 4);
+      if (owner != IntPtr.Zero) {
+        SetWindowPos(owner, HWND_TOPMOST, 0, 0, 0, 0, TOPMOST_FLAGS);
+      }
       return SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, TOPMOST_FLAGS);
     } catch {
       return false;
@@ -189,13 +418,25 @@ static class Win {
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
   public static void PerMonitorDpi() { try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { } }
 
+  static IntPtr _lastFgHwnd = IntPtr.Zero;
+  static string _lastFgProc = "";
   public static void Foreground(out string proc, out string title) {
     proc = ""; title = "";
     IntPtr h = GetForegroundWindow();
     if (h == IntPtr.Zero) return;
-    uint pid;
-    GetWindowThreadProcessId(h, out pid);
-    try { proc = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; } catch { }
+    if (h == _lastFgHwnd && !string.IsNullOrEmpty(_lastFgProc)) {
+      proc = _lastFgProc;
+    } else {
+      uint pid;
+      GetWindowThreadProcessId(h, out pid);
+      try {
+        using (var p = System.Diagnostics.Process.GetProcessById((int)pid)) {
+          proc = p.ProcessName ?? "";
+        }
+      } catch { }
+      _lastFgHwnd = h;
+      _lastFgProc = proc;
+    }
     var sb = new StringBuilder(512);
     GetWindowText(h, sb, 512);
     title = sb.ToString();
@@ -326,46 +567,177 @@ class Json {
 static class NotificationsBridge {
   const string NOTIF_SETTINGS_KEY = @"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
   const string BACKUP_KEY = @"Software\HyperNova";
+  const string APP_BANNER_BACKUP_KEY = @"Software\HyperNova\AppBannerBackup";
+  const string APP_SOUND_BACKUP_KEY = @"Software\HyperNova\AppSoundBackup";
+  const string GLOBAL_TOAST_VAL = "NOC_GLOBAL_SETTING_TOASTS_ENABLED";
   static UserNotificationListener listener;
   static readonly HashSet<uint> seenIds = new HashSet<uint>();
   static readonly Dictionary<string, string> logoCache = new Dictionary<string, string>();
   static readonly AutoResetEvent wakeEvt = new AutoResetEvent(false);
+  static readonly object regLock = new object();
   static volatile bool dirty = false;
+  static volatile bool eventHooked = false;
   static bool started = false;
+  static bool _bannerSuppressed = false;
+  static bool _soundSuppressed = false;
   public static volatile bool CaptureEnabled = false;
   public static volatile bool ReplaceMode = false;
+  public static volatile bool SilentSoundMode = false;
 
-  public static void SetOsBannerSuppression(bool suppress) {
+  static void RestoreGlobalLegacyToastIfPending() {
     try {
       using (var bk = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(BACKUP_KEY))
       using (var sk = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(NOTIF_SETTINGS_KEY)) {
         if (bk == null || sk == null) return;
         int pending = Convert.ToInt32(bk.GetValue("OrigToastsPending", 0));
-        if (suppress) {
-          if (pending == 0) {
-            object cur = sk.GetValue("NOC_GLOBAL_SETTING_TOASTS_ENABLED", null);
-            if (cur != null) {
-              bk.SetValue("OrigToastsExisted", 1, Microsoft.Win32.RegistryValueKind.DWord);
-              bk.SetValue("OrigToastsValue", Convert.ToInt32(cur), Microsoft.Win32.RegistryValueKind.DWord);
-            } else {
-              bk.SetValue("OrigToastsExisted", 0, Microsoft.Win32.RegistryValueKind.DWord);
-              bk.SetValue("OrigToastsValue", 1, Microsoft.Win32.RegistryValueKind.DWord);
-            }
-            bk.SetValue("OrigToastsPending", 1, Microsoft.Win32.RegistryValueKind.DWord);
-          }
-          sk.SetValue("NOC_GLOBAL_SETTING_TOASTS_ENABLED", 0, Microsoft.Win32.RegistryValueKind.DWord);
-        } else if (pending == 1) {
+        if (pending == 1) {
           int existed = Convert.ToInt32(bk.GetValue("OrigToastsExisted", 0));
           int origVal = Convert.ToInt32(bk.GetValue("OrigToastsValue", 1));
-          if (existed == 1) {
-            sk.SetValue("NOC_GLOBAL_SETTING_TOASTS_ENABLED", origVal, Microsoft.Win32.RegistryValueKind.DWord);
-          } else {
-            sk.DeleteValue("NOC_GLOBAL_SETTING_TOASTS_ENABLED", false);
-          }
+          if (existed == 1) sk.SetValue(GLOBAL_TOAST_VAL, origVal, Microsoft.Win32.RegistryValueKind.DWord);
+          else sk.DeleteValue(GLOBAL_TOAST_VAL, false);
           bk.SetValue("OrigToastsPending", 0, Microsoft.Win32.RegistryValueKind.DWord);
         }
       }
     } catch { }
+  }
+
+  static void SuppressAppBanner(string subName) {
+    if (string.IsNullOrEmpty(subName) || subName.Equals("com.ahmdmusa.hypernova", StringComparison.OrdinalIgnoreCase)) return;
+    try {
+      using (var appKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(NOTIF_SETTINGS_KEY + @"\" + subName))
+      using (var bkRoot = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(APP_BANNER_BACKUP_KEY)) {
+        if (appKey == null || bkRoot == null) return;
+        object cur = appKey.GetValue("ShowBanner", null);
+        if (bkRoot.GetValue(subName + "__existed", null) == null) {
+          if (cur != null) {
+            bkRoot.SetValue(subName + "__existed", 1, Microsoft.Win32.RegistryValueKind.DWord);
+            bkRoot.SetValue(subName + "__val", Convert.ToInt32(cur), Microsoft.Win32.RegistryValueKind.DWord);
+          } else {
+            bkRoot.SetValue(subName + "__existed", 0, Microsoft.Win32.RegistryValueKind.DWord);
+            bkRoot.SetValue(subName + "__val", 1, Microsoft.Win32.RegistryValueKind.DWord);
+          }
+        }
+        if (cur == null || Convert.ToInt32(cur) != 0) {
+          appKey.SetValue("ShowBanner", 0, Microsoft.Win32.RegistryValueKind.DWord);
+        }
+      }
+    } catch { }
+  }
+
+  static void SuppressAppSound(string subName) {
+    if (string.IsNullOrEmpty(subName) || subName.Equals("com.ahmdmusa.hypernova", StringComparison.OrdinalIgnoreCase)) return;
+    try {
+      using (var appKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(NOTIF_SETTINGS_KEY + @"\" + subName))
+      using (var bkRoot = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(APP_SOUND_BACKUP_KEY)) {
+        if (appKey == null || bkRoot == null) return;
+        object cur = appKey.GetValue("SoundFile", null);
+        if (bkRoot.GetValue(subName + "__existed", null) == null) {
+          if (cur != null) {
+            bkRoot.SetValue(subName + "__existed", 1, Microsoft.Win32.RegistryValueKind.DWord);
+            bkRoot.SetValue(subName + "__val", cur.ToString() ?? "", Microsoft.Win32.RegistryValueKind.String);
+          } else {
+            bkRoot.SetValue(subName + "__existed", 0, Microsoft.Win32.RegistryValueKind.DWord);
+            bkRoot.SetValue(subName + "__val", "", Microsoft.Win32.RegistryValueKind.String);
+          }
+        }
+        if (cur == null || (cur.ToString() ?? "") != "") {
+          appKey.SetValue("SoundFile", "", Microsoft.Win32.RegistryValueKind.String);
+        }
+      }
+    } catch { }
+  }
+
+  public static void SetOsBannerSuppression(bool suppress) {
+    lock (regLock) {
+      if (suppress && _bannerSuppressed) return;
+      if (!suppress && !_bannerSuppressed) {
+        // Check if leftover backup exists from an earlier crash before returning
+        try {
+          using (var bkCheck = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(APP_BANNER_BACKUP_KEY, false)) {
+            if (bkCheck == null || bkCheck.GetValueNames().Length == 0) return;
+          }
+        } catch { return; }
+      }
+      try {
+        // Restore legacy global FocusAssist/DND flag so Windows keeps delivering events to UserNotificationListener
+        RestoreGlobalLegacyToastIfPending();
+        if (suppress) {
+          using (var root = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(NOTIF_SETTINGS_KEY)) {
+            if (root != null) {
+              foreach (var subName in root.GetSubKeyNames()) SuppressAppBanner(subName);
+            }
+          }
+          _bannerSuppressed = true;
+        } else {
+          using (var bkRoot = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(APP_BANNER_BACKUP_KEY, true)) {
+            if (bkRoot != null) {
+              foreach (var valName in bkRoot.GetValueNames()) {
+                if (!valName.EndsWith("__existed", StringComparison.Ordinal)) continue;
+                string subName = valName.Substring(0, valName.Length - "__existed".Length);
+                int existed = Convert.ToInt32(bkRoot.GetValue(valName, 0));
+                int origVal = Convert.ToInt32(bkRoot.GetValue(subName + "__val", 1));
+                try {
+                  using (var appKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(NOTIF_SETTINGS_KEY + @"\" + subName, true)) {
+                    if (appKey != null) {
+                      if (existed == 1) appKey.SetValue("ShowBanner", origVal, Microsoft.Win32.RegistryValueKind.DWord);
+                      else appKey.DeleteValue("ShowBanner", false);
+                    }
+                  }
+                } catch { }
+                try { bkRoot.DeleteValue(valName, false); } catch { }
+                try { bkRoot.DeleteValue(subName + "__val", false); } catch { }
+              }
+            }
+          }
+          _bannerSuppressed = false;
+        }
+      } catch { }
+    }
+  }
+
+  public static void SetOsSoundSuppression(bool mute) {
+    lock (regLock) {
+      if (mute && _soundSuppressed) return;
+      if (!mute && !_soundSuppressed) {
+        try {
+          using (var bkCheck = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(APP_SOUND_BACKUP_KEY, false)) {
+            if (bkCheck == null || bkCheck.GetValueNames().Length == 0) return;
+          }
+        } catch { return; }
+      }
+      try {
+        if (mute) {
+          using (var root = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(NOTIF_SETTINGS_KEY)) {
+            if (root != null) {
+              foreach (var subName in root.GetSubKeyNames()) SuppressAppSound(subName);
+            }
+          }
+          _soundSuppressed = true;
+        } else {
+          using (var bkRoot = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(APP_SOUND_BACKUP_KEY, true)) {
+            if (bkRoot != null) {
+              foreach (var valName in bkRoot.GetValueNames()) {
+                if (!valName.EndsWith("__existed", StringComparison.Ordinal)) continue;
+                string subName = valName.Substring(0, valName.Length - "__existed".Length);
+                int existed = Convert.ToInt32(bkRoot.GetValue(valName, 0));
+                string origVal = (bkRoot.GetValue(subName + "__val", "") ?? "").ToString();
+                try {
+                  using (var appKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(NOTIF_SETTINGS_KEY + @"\" + subName, true)) {
+                    if (appKey != null) {
+                      if (existed == 1) appKey.SetValue("SoundFile", origVal, Microsoft.Win32.RegistryValueKind.String);
+                      else appKey.DeleteValue("SoundFile", false);
+                    }
+                  }
+                } catch { }
+                try { bkRoot.DeleteValue(valName, false); } catch { }
+                try { bkRoot.DeleteValue(subName + "__val", false); } catch { }
+              }
+            }
+          }
+          _soundSuppressed = false;
+        }
+      } catch { }
+    }
   }
 
   public static void Wake() {
@@ -379,11 +751,15 @@ static class NotificationsBridge {
       Init();
       while (true) {
         if (!CaptureEnabled || listener == null) {
-          wakeEvt.WaitOne(1000);
+          wakeEvt.WaitOne(2000);
           continue;
         }
+        // Event-driven: sleep until NotificationChanged fires (or gentle 60s safety sweep) so WpnUserService / wpndatabase.db stays at 0% idle CPU.
+        int waitMs = eventHooked ? 60000 : 5000;
+        if (!dirty) wakeEvt.WaitOne(waitMs);
+        if (!CaptureEnabled || listener == null) continue;
+        if (dirty) Thread.Sleep(45); // coalesce burst events into a single GetNotificationsAsync query
         PollAndEmit();
-        if (!dirty) wakeEvt.WaitOne(1500);
       }
     }) { IsBackground = true };
     th.Start();
@@ -400,8 +776,14 @@ static class NotificationsBridge {
         foreach (var n in existing) seenIds.Add(n.Id);
       }
       try {
-        listener.NotificationChanged += (s, args) => { dirty = true; Wake(); };
-      } catch { }
+        listener.NotificationChanged += (s, args) => {
+          // Ignore Removed events (including our own RemoveNotification calls) to prevent WpnUserService feedback storms.
+          try { if (args != null && args.ChangeKind == UserNotificationChangedKind.Removed) return; } catch { }
+          dirty = true;
+          Wake();
+        };
+        eventHooked = true;
+      } catch { eventHooked = false; }
     } catch { listener = null; }
   }
 
@@ -475,7 +857,15 @@ static class NotificationsBridge {
         if (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(msg)) continue;
 
         if (ReplaceMode) {
+          if (!string.IsNullOrEmpty(aumid)) {
+            lock (regLock) {
+              SuppressAppBanner(aumid);
+              if (SilentSoundMode) SuppressAppSound(aumid);
+            }
+          }
           try { listener.RemoveNotification(n.Id); } catch { }
+        } else if (SilentSoundMode && !string.IsNullOrEmpty(aumid)) {
+          lock (regLock) { SuppressAppSound(aumid); }
         }
 
         string icon = GetLogoBase64(n, string.IsNullOrEmpty(aumid) ? appName : aumid);
@@ -530,10 +920,26 @@ static class Program {
   static T Await<T>(Windows.Foundation.IAsyncOperation<T> op, int ms = 3000) {
     if (op == null) return default(T);
     try {
-      var until = DateTime.UtcNow.AddMilliseconds(ms);
-      while (op.Status == Windows.Foundation.AsyncStatus.Started) {
-        if (DateTime.UtcNow > until) { op.Cancel(); return default(T); }
-        Thread.Sleep(4);
+      if (op.Status == Windows.Foundation.AsyncStatus.Started) {
+        using (var done = new ManualResetEventSlim(false)) {
+          bool hooked = false;
+          try {
+            op.Completed = (info, status) => { try { done.Set(); } catch { } };
+            hooked = true;
+          } catch { hooked = false; }
+          if (hooked) {
+            if (op.Status == Windows.Foundation.AsyncStatus.Started && !done.Wait(ms)) {
+              try { op.Cancel(); } catch { }
+              return default(T);
+            }
+          } else {
+            var until = DateTime.UtcNow.AddMilliseconds(ms);
+            while (op.Status == Windows.Foundation.AsyncStatus.Started) {
+              if (DateTime.UtcNow > until) { try { op.Cancel(); } catch { } return default(T); }
+              Thread.Sleep(15);
+            }
+          }
+        }
       }
       return op.Status == Windows.Foundation.AsyncStatus.Completed ? op.GetResults() : default(T);
     } catch { return default(T); }
@@ -569,8 +975,11 @@ static class Program {
   static double Num(string s) { return double.Parse(s, CultureInfo.InvariantCulture); }
 
   static int bright = -1;
+  static volatile bool OmniboxEnabled = false;
 
   static void Handle(string cmd) {
+    if (cmd == "omni-on") { OmniboxEnabled = true; return; }
+    if (cmd == "omni-off") { OmniboxEnabled = false; return; }
 
     if (cmd == "notif-replace-on") {
       NotificationsBridge.CaptureEnabled = true;
@@ -592,7 +1001,19 @@ static class Program {
     if (cmd == "notif-capture-off") {
       NotificationsBridge.CaptureEnabled = false;
       NotificationsBridge.ReplaceMode = false;
+      NotificationsBridge.SilentSoundMode = false;
       NotificationsBridge.SetOsBannerSuppression(false);
+      NotificationsBridge.SetOsSoundSuppression(false);
+      return;
+    }
+    if (cmd == "notif-silent-on") {
+      NotificationsBridge.SilentSoundMode = true;
+      NotificationsBridge.SetOsSoundSuppression(true);
+      return;
+    }
+    if (cmd == "notif-silent-off") {
+      NotificationsBridge.SilentSoundMode = false;
+      NotificationsBridge.SetOsSoundSuppression(false);
       return;
     }
     if (cmd == "hide-desktop-icons") {
@@ -609,6 +1030,10 @@ static class Program {
     }
     if (cmd == "pac-off") {
       Win.SetPacProxy(false, "");
+      return;
+    }
+    if (cmd.StartsWith("df-restore ")) {
+      ApplyDfRestoreArgString(cmd.Substring(11).Trim());
       return;
     }
     if (cmd == "minimize-fg") {
@@ -675,9 +1100,22 @@ static class Program {
     return code;
   }
 
+  static void ApplyDfRestoreTokens(string pacToken, string iconsToken) {
+    Win.ApplyDfRestoreTokensLocked(pacToken, iconsToken);
+  }
+
+  static void ApplyDfRestoreArgString(string payload) {
+    var parts = (payload ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+    string pacToken = parts.Length > 0 ? parts[0] : "__NONE__";
+    string iconsToken = parts.Length > 1 ? parts[1] : "__NONE__";
+    ApplyDfRestoreTokens(pacToken, iconsToken);
+  }
+
   //   nova-helper                    -> the media/system bridge (JSON lines, commands on stdin)
   //   nova-helper apps               -> Start menu apps as JSON
   //   nova-helper yturl <proc> <title> -> URL of the browser tab playing that video
+  //   nova-helper df-read            -> current HKCU AutoConfigURL + HideIcons JSON
+  //   nova-helper df-restore <pacB64|__NONE__> <hideIcons|__NONE__>
   [MTAThread]
   static int Main(string[] args) {
     try {
@@ -687,6 +1125,26 @@ static class Program {
     Win.PerMonitorDpi();
     if (args.Length >= 1 && args[0] == "apps") return RunSta(w => Apps.Print(w));
     if (args.Length >= 2 && args[0] == "yturl") return RunSta(w => YtUrl.Print(w, args[1], args.Length > 2 ? args[2] : ""));
+    if (args.Length >= 1 && args[0] == "df-read") {
+      bool hp, hi; string pu; int iv;
+      Win.ReadDeepFocusRegistry(out hp, out pu, out hi, out iv);
+      var w = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+      w.WriteLine(new Json()
+        .Add("hasAutoConfig", hp)
+        .Add("autoConfigUrl", pu)
+        .Add("hasHideIcons", hi)
+        .Add("hideIcons", iv)
+        .ToString());
+      return 0;
+    }
+    if (args.Length >= 1 && args[0] == "df-restore") {
+      string pacTok = args.Length > 1 ? args[1] : "__NONE__";
+      string iconsTok = args.Length > 2 ? args[2] : "__NONE__";
+      ApplyDfRestoreTokens(pacTok, iconsTok);
+      var w = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+      w.WriteLine("{\"ok\":true}");
+      return 0;
+    }
     if (args.Length >= 2 && args[0] == "focus") {
       return RunSta(w => {
         var qs = new string[args.Length - 1];
@@ -696,17 +1154,23 @@ static class Program {
       });
     }
     outw = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
-    AppDomain.CurrentDomain.ProcessExit += (_s, _e) => { NotificationsBridge.SetOsBannerSuppression(false); };
+    AppDomain.CurrentDomain.ProcessExit += (_s, _e) => {
+      NotificationsBridge.SetOsBannerSuppression(false);
+      NotificationsBridge.SetOsSoundSuppression(false);
+      Win.RestoreDeepFocusIfDirty();
+    };
     mgr = Await(GlobalSystemMediaTransportControlsSessionManager.RequestAsync(), 8000);
     if (mgr == null) EmitLine("{\"error\":\"smtc-unavailable\"}");
     NotificationsBridge.Start();
 
-    // stdin on its own thread; when the island closes the pipe, restore OS notification settings and exit
+    // stdin on its own thread; when the island closes the pipe, restore OS settings and exit
     var reader = new Thread(() => {
       var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
       string line;
       while ((line = stdin.ReadLine()) != null) commands.Add(line.Trim());
       NotificationsBridge.SetOsBannerSuppression(false);
+      NotificationsBridge.SetOsSoundSuppression(false);
+      Win.RestoreDeepFocusIfDirty();
       Environment.Exit(0);
     }) { IsBackground = true };
     reader.Start();
@@ -727,26 +1191,27 @@ static class Program {
         acted = true;
       }
       if (!acted && DateTime.UtcNow < next) continue;
-      next = DateTime.UtcNow.AddMilliseconds(500);
       loop++;
 
       if (IslandHwnd != IntPtr.Zero) {
         try {
           IntPtr fgH = Win.ForegroundHandle();
           string fgCls = fgH != IntPtr.Zero ? Win.ClassOf(fgH) : "";
-          if (fgCls == "Shell_TrayWnd" || fgCls == "Shell_SecondaryTrayWnd" || loop % 6 == 0) {
+          if (fgCls == "Shell_TrayWnd" || fgCls == "Shell_SecondaryTrayWnd") {
             Win.EnsureTopmost(IslandHwnd);
           }
         } catch { }
       }
 
       var o = new Json();
+      bool isPlayingMedia = false;
       var s = mgr == null ? null : mgr.GetCurrentSession();
       if (s != null) {
         var props = Await(s.TryGetMediaPropertiesAsync());
         var info = s.GetPlaybackInfo();
         var tl = s.GetTimelineProperties();
         bool playing = info != null && info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        isPlayingMedia = playing;
         double pos = tl.Position.TotalSeconds;
         double dur = (tl.EndTime - tl.StartTime).TotalSeconds;
         if (playing && dur > 0) {
@@ -775,14 +1240,21 @@ static class Program {
       try { o.Add("vol", Math.Round(Audio.GetVolume(), 3)).Add("muted", Audio.GetMute()); } catch { }
       if (brightOk && loop % 4 == 0) bright = Brightness.Get();
       o.Add("bright", brightOk ? bright : -1);
-      try { o.Add("fs", Win.IsFullscreen()); } catch { o.Add("fs", false); }
+      bool isFs = false;
+      try { isFs = Win.IsFullscreen(); o.Add("fs", isFs); } catch { o.Add("fs", false); }
       try { o.Add("kl", Win.KeyboardLayout()).Add("caps", Win.CapsLock()); } catch { }
       try { long seq = Win.ClipboardSeq(); o.Add("clip", (double)seq).Add("clipPriv", Win.ClipboardPrivate(seq)); } catch { }
       try { o.Add("idle", Win.IdleSeconds()); } catch { }
       string fgProc = "";
       try { string t; Win.Foreground(out fgProc, out t); o.Add("fgProc", fgProc).Add("fgTitle", t); } catch { }
-      try { o.Raw("omni", AddressBar.Json(Win.ForegroundHandle(), fgProc, Win.IsFullscreen())); } catch { o.Raw("omni", "null"); }
+      if (OmniboxEnabled) {
+        try { o.Raw("omni", AddressBar.Json(Win.ForegroundHandle(), fgProc, isFs)); } catch { o.Raw("omni", "null"); }
+      } else {
+        o.Raw("omni", "null");
+      }
 
+      next = DateTime.UtcNow.AddMilliseconds((isPlayingMedia || OmniboxEnabled) ? 500 : 1000);
+      try { Win.SyncTopmostWatchdog(IslandHwnd); } catch { }
       if (!EmitLine(o.ToString())) return 0;
     }
   }

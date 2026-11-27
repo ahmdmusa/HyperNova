@@ -5,6 +5,9 @@ const on = (channel) => (cb) => ipcRenderer.on(channel, (_e, data) => cb(data));
 contextBridge.exposeInMainWorld('nova', {
   setDeepFocus: (on) => ipcRenderer.invoke('set-deep-focus', on),
   getDeepFocus: () => ipcRenderer.invoke('get-deep-focus'),
+  onDeepFocusChanged: on('deep-focus-changed'),
+  onDeepFocusRecovered: on('deep-focus-recovered'),
+  onShortcutConflict: on('shortcut-conflict'),
   onDistractionDetected: (cb) => ipcRenderer.on('distraction-detected', (_e, title) => cb(title)),
   onMedia: on('media'),
   onToggle: on('toggle'),
@@ -47,6 +50,10 @@ contextBridge.exposeInMainWorld('nova', {
   captureScreenshot: () => ipcRenderer.invoke('capture-screenshot'),
   saveRecording: (payload) => ipcRenderer.invoke('save-recording', payload),
   openRecordingsDir: () => ipcRenderer.send('open-recordings-dir'),
+  getRecordingsDir: () => ipcRenderer.invoke('get-recordings-dir'),
+  openFilePath: (p) => ipcRenderer.send('open-file-path', p),
+  pickColor: () => ipcRenderer.invoke('pick-color'),
+  onNotifTonePreview: on('notif-tone-preview'),
   launchTool: (tool) => ipcRenderer.send('launch-system-tool', tool),
   onUpdate: on('update'),
   installUpdate: () => ipcRenderer.send('update-install'),
@@ -61,6 +68,7 @@ contextBridge.exposeInMainWorld('nova', {
   dragEnd: () => ipcRenderer.send('drag-end'),
 
   setRect: (r) => ipcRenderer.send('island-rect', r),
+  setViewState: (s) => ipcRenderer.send('system-view-state', s),
   setFocusMode: (v) => ipcRenderer.send('focus-mode-active', v),
   mediaCmd: (cmd) => ipcRenderer.send('media-cmd', cmd),
   focusInput: (v) => ipcRenderer.send('focus-input', v),
@@ -106,5 +114,12 @@ contextBridge.exposeInMainWorld('nova', {
   ai: {
     breakdown: (goal) => ipcRenderer.invoke('ai-breakdown', goal),
     getConfig: () => ipcRenderer.invoke('ai-get-config'),
+  },
+
+  notifHistory: {
+    append: (item) => ipcRenderer.send('notif-history-append', item),
+    seed: (items) => ipcRenderer.send('notif-history-seed', items),
+    openFile: (items) => ipcRenderer.invoke('notif-history-open', items),
+    clearFile: () => ipcRenderer.invoke('notif-history-clear-file'),
   },
 });

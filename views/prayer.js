@@ -149,7 +149,7 @@
     window.nova.onAdhanPreview((voice) => {
       const mObj = ADHAN_MUEZZINS.find(m => m.id === voice) || ADHAN_MUEZZINS[0];
       if (typeof window.showToast === 'function') {
-        window.showToast('prayer', '🕌 الله أكبر، الله أكبر', `أذان: ${mObj.name} (تكبيرتان فقط)`, 0, 4500);
+        window.showToast('prayer', 'الله أكبر، الله أكبر', `أذان: ${mObj.name} (تكبيرتان فقط)`, 0, 4500);
       }
     });
   }
@@ -330,7 +330,7 @@
         const elapsedMins = Math.round(diff / 60000);
         const prayerName = NAMES[k] || k;
         if (typeof window.showToast === 'function') {
-          window.showToast('prayer', '🕌 تنبيه الصلاة', `لا تفوتك صلاة ${prayerName}، مضى ${elapsedMins} دقيقة على الأذان`, 0, 7000);
+          window.showToast('prayer', 'تنبيه الصلاة', `لا تفوتك صلاة ${prayerName}، مضى ${elapsedMins} دقيقة على الأذان`, 0, 7000);
         }
       }
     }
@@ -338,19 +338,20 @@
 
   function remind(d, now) {
     const nowDelta = now - lastPrayerTick;
+    lastPrayerTick = now;
+    if (!alertsOn) return;
     if (nowDelta > 20000) {
       checkWakeupPrayerCatchup(d, now);
     }
-    lastPrayerTick = now;
-
-    if (!alertsOn) return;
     for (const k of PRAYERS) {
       const t = at(d.today.date, d.today.times[k]);
       const diff = t - now;
       const id = `${d.today.date}-${k}`;
       if (diff <= 0 && diff > -60000 && !fired.has(`${id}-now`)) {
         fired.add(`${id}-now`);
-        note('🕌', `أذان ${NAMES[k]} ${clock(t)}`);
+        note('<svg class="ln-ico" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>', `أذان ${NAMES[k]} ${clock(t)}`);
+        // Pause active Focus session & Deep Focus for prayer without delaying or muting Adhan
+        try { window.neuroFocus?.onPrayerTime?.(); } catch {}
         const voice = window.state?.features?.adhanVoice || 'abdulbasit';
         handleAdhanAudioWithDucking(voice);
         // Expand island smoothly to prayer tab for dynamic island experience
@@ -359,7 +360,7 @@
 
         const iftar = k === 'maghrib' && isRamadan(d) ? ' · تقبّل الله صيامك' : '';
         const shown = feat('novaPrayer') && window.playScene?.({
-          who: 'nova', props: ['cap', 'rug'], arms: 'fold', tone: 'gold', badge: '☾ الأذان', lang: 'ar',
+          who: 'nova', props: ['cap', 'rug'], arms: 'fold', tone: 'gold', badge: 'الأذان', lang: 'ar',
           title: 'الله أكبر، الله أكبر', quran: true,
           sub: `حان الآن موعد صلاة <b>${NAMES[k]}</b> (${clock(t)})${iftar}`,
           ms: 12000,
@@ -381,8 +382,6 @@
     const on = isRamadan(d) && d.today.times.imsak && feat('slidePrayer');
     const rmdSlide = $('.rmd-slide');
     if (rmdSlide) rmdSlide.hidden = !on;
-    const prRamadan = $('#pr-ramadan');
-    if (prRamadan) prRamadan.hidden = !on;
     if (view) view.classList.toggle('ramadan', !!on);
     if (!on) return;
     const imsak = at(d.today.date, d.today.times.imsak);
@@ -403,8 +402,6 @@
     if (elRmdTime) elRmdTime.textContent = clock(target);
     const elRmdLeft = $('#i-rmd-left');
     if (elRmdLeft) elRmdLeft.textContent = left(target - now);
-    const ltr = (t) => `⁦${t}⁩`;
-    if (prRamadan) prRamadan.textContent = `رمضان كريم · ${label} ${ltr(clock(target))} · بعد ${ltr(left(target - now))}`;
   }
 
   // soft descending three-note bell (shared AudioContext, renderer.js playTones)
@@ -444,8 +441,6 @@
       const elVPrLeft = $('#v-pr-left');
       if (elVPrLeft) elVPrLeft.textContent = shortLeft(ms);
     }
-    const elPrHijri = $('#pr-hijri');
-    if (elPrHijri) elPrHijri.textContent = d.today.hijri || '';
     ramadan(d, now);
     const elPrCity = $('#pr-city');
     if (elPrCity) elPrCity.textContent = data?.city || 'القاهرة';
@@ -454,6 +449,7 @@
       const rawMethod = (d?.today?.method || 'هيئة المساحة المصرية').trim();
       elPrMethod.textContent = METHOD_AR[rawMethod] || rawMethod;
     }
+    if (latestWeather) updatePrayerWeather(latestWeather);
 
     // the list only changes when a prayer passes
     const key = `${d.today.date}-${next?.key}`;
@@ -532,33 +528,68 @@
 
     const INSPIRATION_DATA = {
       dua: [
-        { badge: 'دعاء الثبات', text: '«يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ، اللَّهُمَّ مُصَرِّفَ الْقُلُوبِ صَرِّفْ قُلُوبَنَا عَلَى طَاعَتِكَ»', ref: '📖 جامع الترمذي (٣٥٢٢) وصحيح مسلم (٢٦٥٤) • حديث صحيح' },
-        { badge: 'دعاء الهدى والغنى', text: '«اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى»', ref: '📖 صحيح مسلم (٢٧٢٥) • حديث صحيح' },
-        { badge: 'دعاء تفريج الكرب', text: '«لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ»', ref: '📖 سورة الأنبياء ٨٧ • جامع الترمذي (٣٥٠٥)' }
+        { badge: 'دعاء الثبات', text: '«يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ، اللَّهُمَّ مُصَرِّفَ الْقُلُوبِ صَرِّفْ قُلُوبَنَا عَلَى طَاعَتِكَ»', ref: 'جامع الترمذي (٣٥٢٢) وصحيح مسلم (٢٦٥٤) • حديث صحيح' },
+        { badge: 'دعاء الهدى والغنى', text: '«اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى»', ref: 'صحيح مسلم (٢٧٢٥) • حديث صحيح' },
+        { badge: 'دعاء تفريج الكرب', text: '«لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ»', ref: 'سورة الأنبياء ٨٧ • جامع الترمذي (٣٥٠٥)' }
       ],
       hadith: [
-        { badge: 'حديث شريف', text: '«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ»', ref: '📖 صحيح البخاري (٥٠٢٧) • عن عثمان بن عفان رضي الله عنه' },
-        { badge: 'حديث شريف', text: '«إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى»', ref: '📖 صحيح البخاري (١) وصحيح مسلم (١٩٠٧)' },
-        { badge: 'حديث شريف', text: '«مَنْ سَلَكَ طَرِيقاً يَلْتَمِسُ فِيهِ عِلْماً، سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقاً إِلَى الْجَنَّةِ»', ref: '📖 صحيح مسلم (٢٦٩٩)' }
+        { badge: 'حديث شريف', text: '«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ»', ref: 'صحيح البخاري (٥٠٢٧) • عن عثمان بن عفان رضي الله عنه' },
+        { badge: 'حديث شريف', text: '«إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى»', ref: 'صحيح البخاري (١) وصحيح مسلم (١٩٠٧)' },
+        { badge: 'حديث شريف', text: '«مَنْ سَلَكَ طَرِيقاً يَلْتَمِسُ فِيهِ عِلْماً، سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقاً إِلَى الْجَنَّةِ»', ref: 'صحيح مسلم (٢٦٩٩)' }
       ],
       ayah: [
-        { badge: 'آية وتدبر', text: '﴿ فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا ﴾', ref: '📖 سورة الشرح (٥-٦)' },
-        { badge: 'آية وتدبر', text: '﴿ وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا ۝ وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ ﴾', ref: '📖 سورة الطلاق (٢-٣)' },
-        { badge: 'آية وتدبر', text: '﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾', ref: '📖 سورة الرعد (٢٨)' }
+        { badge: 'آية وتدبر', text: '﴿ فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا ﴾', ref: 'سورة الشرح (٥-٦)' },
+        { badge: 'آية وتدبر', text: '﴿ وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا ۝ وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ ﴾', ref: 'سورة الطلاق (٢-٣)' },
+        { badge: 'آية وتدبر', text: '﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾', ref: 'سورة الرعد (٢٨)' }
       ],
       dhikr: [
-        { badge: 'سيد الاستغفار', text: '«اللَّهُمَّ أَنْتَ رَبِّي لاَ إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ»', ref: '📖 صحيح البخاري (٦٣٠٦)' },
-        { badge: 'الباقيات الصالحات', text: '«سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلا إِلَهَ إِلا اللَّهُ، وَاللَّهُ أَكْبَرُ، وَلا حَوْلَ وَلا قُوَّةَ إِلا بِاللَّهِ»', ref: '📖 صحيح مسلم (٢١٣٧)' },
-        { badge: 'تسبيح مضاعف', text: '«سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ»', ref: '📖 صحيح مسلم (٢٧٢٦)' }
+        { badge: 'سيد الاستغفار', text: '«اللَّهُمَّ أَنْتَ رَبِّي لاَ إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ»', ref: 'صحيح البخاري (٦٣٠٦)' },
+        { badge: 'الباقيات الصالحات', text: '«سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلا إِلَهَ إِلا اللَّهُ، وَاللَّهُ أَكْبَرُ، وَلا حَوْلَ وَلا قُوَّةَ إِلا بِاللَّهِ»', ref: 'صحيح مسلم (٢١٣٧)' },
+        { badge: 'تسبيح مضاعف', text: '«سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ»', ref: 'صحيح مسلم (٢٧٢٦)' }
       ]
     };
 
+    const inspBar = document.getElementById('inspirationTabs');
+    const inspThumb = document.getElementById('pr-seg-thumb');
     let curCat = 'dua';
     let curIdx = 0;
     let isLargeFont = false;
-    let tasbihCount = 0;
+    let inspAnim = null;
+    let inspHoverTimer = 0;
+    let inspLastMoveAt = 0;
+    let inspLastX = 0;
+    let inspSpeed = 0;
 
-    renderActiveItem = function() {
+    function placePrayerThumb(instant = false) {
+      if (!inspBar || !inspThumb) return;
+      const activeTab = inspBar.querySelector('.pr-daily-tab.seg-btn-active') || tabs[0];
+      if (!activeTab || !activeTab.offsetWidth) return;
+      inspBar.classList.add('has-thumb');
+      if (instant) inspThumb.style.setProperty('transition', 'none', 'important');
+      inspThumb.style.width = `${activeTab.offsetWidth}px`;
+      inspThumb.style.transform = `translate3d(${activeTab.offsetLeft}px, 0, 0)`;
+      if (instant) {
+        void inspThumb.offsetWidth;
+        inspThumb.style.removeProperty('transition');
+      }
+    }
+
+    function animateInspContent() {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) return;
+      const card = document.querySelector('.dua-body-wrap');
+      if (!card || typeof card.animate !== 'function') return;
+      try { inspAnim?.cancel(); } catch {}
+      inspAnim = card.animate(
+        [
+          { opacity: 0.35, transform: 'translate3d(0, 4px, 0)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+        ],
+        { duration: 190, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'none' }
+      );
+    }
+
+    renderActiveItem = function(animate = false) {
       const list = INSPIRATION_DATA[curCat] || INSPIRATION_DATA.dua;
       if (curIdx >= list.length) curIdx = 0;
       if (curIdx < 0) curIdx = list.length - 1;
@@ -576,19 +607,69 @@
       }
       if (refEl) refEl.textContent = item.ref;
       if (counterEl) counterEl.textContent = `${curIdx + 1}/${list.length}`;
+      if (animate) animateInspContent();
+      placePrayerThumb(false);
+    };
+
+    function selectPrayerCategory(tab, { sound = false, force = false } = {}) {
+      if (!tab) return;
+      const nextCat = tab.dataset.daily || 'dua';
+      if (nextCat === curCat && !force) return;
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.classList.toggle('seg-btn-active', on);
+        t.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      curCat = nextCat;
+      curIdx = 0;
+      if (sound) window.audioHaptics?.playWoodTap();
+      renderActiveItem(true);
     }
 
-    // Switch categories on click only
+    if (inspBar) {
+      inspBar.addEventListener('pointermove', (e) => {
+        const now = performance.now();
+        const dt = Math.max(1, now - inspLastMoveAt);
+        if (inspLastMoveAt > 0) {
+          inspSpeed = Math.abs(e.clientX - inspLastX) / dt;
+        }
+        inspLastMoveAt = now;
+        inspLastX = e.clientX;
+      }, { passive: true });
+      inspBar.addEventListener('mouseleave', () => {
+        clearTimeout(inspHoverTimer);
+      });
+    }
+
+    // Switch categories smoothly on mouse hover or click
     tabs.forEach(tab => {
+      tab.addEventListener('pointerenter', () => {
+        if ((tab.dataset.daily || 'dua') === curCat) return;
+        clearTimeout(inspHoverTimer);
+        const delay = inspSpeed > 0.75 ? 48 : 16;
+        inspHoverTimer = setTimeout(() => {
+          selectPrayerCategory(tab, { sound: false });
+        }, delay);
+      });
+      tab.addEventListener('pointerleave', () => {
+        clearTimeout(inspHoverTimer);
+      });
       tab.addEventListener('click', (e) => {
         e.stopPropagation();
-        tabs.forEach(t => t.classList.remove('seg-btn-active'));
-        tab.classList.add('seg-btn-active');
-        curCat = tab.dataset.daily || 'dua';
-        curIdx = 0;
-        window.audioHaptics?.playWoodTap();
-        renderActiveItem();
+        clearTimeout(inspHoverTimer);
+        selectPrayerCategory(tab, { sound: true, force: true });
+        tab.blur();
       });
+    });
+
+    window.addEventListener('island:tab', (e) => {
+      if (e.detail?.tab === 'prayer') requestAnimationFrame(() => placePrayerThumb(true));
+    });
+    window.addEventListener('island:features', () => {
+      requestAnimationFrame(() => placePrayerThumb(true));
+    });
+    window.addEventListener('resize', () => {
+      placePrayerThumb(true);
     });
 
     // Font size toggle button (Aa)
@@ -618,7 +699,7 @@
         e.stopPropagation();
         curIdx--;
         window.audioHaptics?.playWoodTap();
-        renderActiveItem();
+        renderActiveItem(true);
       });
     }
 
@@ -634,7 +715,7 @@
           window.setNovaMood?.('celebrate', 2500);
           window.audioHaptics?.playCrystalChime(0.18);
         }
-        renderActiveItem();
+        renderActiveItem(true);
       });
     }
 
@@ -677,7 +758,7 @@
         btnCopy.innerHTML = '<svg class="s" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5" style="width:13px;height:13px;"><polyline points="20 6 9 17 4 12"/></svg>';
         const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
         if (typeof showToast === 'function') {
-          showToast('copied', isAr ? '✓ تم النسخ إلى الحافظة' : '✓ Copied to clipboard', copyContent.slice(0, 50) + '…', 0, 2500);
+          showToast('copied', isAr ? 'تم النسخ إلى الحافظة' : 'Copied to clipboard', copyContent.slice(0, 50) + '…', 0, 2500);
         }
         setTimeout(() => {
           btnCopy.innerHTML = '<svg class="s" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="width:12px;height:12px;"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>';
@@ -685,26 +766,9 @@
       });
     }
 
-    // Tasbih Counter pill
-    const btnTasbih = document.getElementById('btnTasbihCount');
-    const tasbihNum = document.getElementById('tasbihNum');
-    if (btnTasbih && tasbihNum) {
-      btnTasbih.addEventListener('click', (e) => {
-        e.stopPropagation();
-        window.audioHaptics?.playWoodTap();
-        tasbihCount = (tasbihCount + 1) % 4; // Cycles 0, 1, 2, 3
-        tasbihNum.textContent = String(tasbihCount);
-        if (tasbihCount === 3) {
-          btnTasbih.classList.add('bg-emerald-500/30', 'text-emerald-200');
-          window.audioHaptics?.playCrystalChime(0.18);
-        } else {
-          btnTasbih.classList.remove('bg-emerald-500/30', 'text-emerald-200');
-        }
-      });
-    }
-
     // Initial render
-    renderActiveItem();
+    renderActiveItem(false);
+    requestAnimationFrame(() => placePrayerThumb(true));
   }
 
   // Initialize once DOM is ready or after tick
@@ -713,6 +777,27 @@
     if (e.detail?.tab === 'prayer') initDailyIslamicCorner();
   });
   setTimeout(initDailyIslamicCorner, 50);
+
+  let latestWeather = null;
+  function updatePrayerWeather(w) {
+    if (!w) return;
+    latestWeather = w;
+    const tempEl = $('#pr-wx-temp');
+    const icoEl = $('#pr-wx-ico');
+    if (tempEl && typeof w.temp !== 'undefined') tempEl.textContent = `${w.temp}°`;
+    if (icoEl) {
+      const isDay = w.isDay !== false;
+      const c = w.code ?? 0;
+      const svgSun = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg>';
+      const svgMoon = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+      const svgPartly = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M4.9 4.9l1.4 1.4M20 12h2M15.95 12.65a4 4 0 0 0-5.93-4.13"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/></svg>';
+      const svgCloud = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>';
+      const svgRain = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M16 14v6M8 14v6M12 16v6"/></svg>';
+      icoEl.innerHTML = c === 0 ? (isDay ? svgSun : svgMoon) : (c <= 2 ? (isDay ? svgPartly : svgCloud) : (c <= 48 ? svgCloud : svgRain));
+    }
+  }
+  bridge.onWeather?.(updatePrayerWeather);
+  bridge.system?.snapshot?.().then((s) => updatePrayerWeather(s?.weather));
 
   tick();
 })();

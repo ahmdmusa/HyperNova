@@ -9,7 +9,8 @@ HyperNova Island is an open-source ambient productivity hub designed to run 100%
    - Your computer usage, open applications, keystrokes, and clipboard history never leave your device.
 
 2. **Local Data Persistence**:
-   - All tasks, streak statistics, notes, and prayer caches are stored in local JSON/localStorage files on your local drive (`%APPDATA%/Nova Island/`).
+   - All tasks, focus timer snapshots (`hypernova_timer_state`), captured ideas (`hypernova_ideas`), notification history (`notifications-history.json`), Focus Shield rules (`focus-shield.json`), temporary crash-recovery state (`deepfocus.state`), and prayer caches are stored strictly locally on your drive under `%APPDATA%/dynamic-nova/` and local application storage.
+   - Deep Focus temporarily writes your local Windows proxy PAC URL (`HKCU\...\Internet Settings\AutoConfigURL`) and desktop icon state only while active, records exact prior values inside `deepfocus.state` for crash recovery, and automatically restores your exact prior state when Deep Focus ends or when HyperNova exits/restarts.
    - You retain complete ownership of your data at all times.
 
 3. **External Network Requests**:

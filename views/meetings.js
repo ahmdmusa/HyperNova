@@ -22,6 +22,10 @@
   let levelRaf = null;
   let recState = 'idle'; // 'idle' | 'recording' | 'paused' | 'recorded'
   let recStopWaiters = [];
+  let recSessionId = 0;
+  let recordingsFolderPath = '';
+  let lastSavedFilePath = '';
+  let savedForCurrentBlob = false;
 
   const state = {
     inMeeting: false,
@@ -39,9 +43,28 @@
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
-  function setStatus(msg) {
+  function setStatus(msg, clickablePath = '') {
     const el = document.getElementById('m-drawer-status');
-    if (el) el.textContent = msg || '';
+    if (el) {
+      el.textContent = msg || '';
+      el.dataset.openPath = clickablePath || '';
+      el.style.cursor = clickablePath ? 'pointer' : '';
+      el.title = clickablePath ? clickablePath : '';
+    }
+  }
+
+  async function refreshRecordingsDir() {
+    try {
+      const dir = await getBridge()?.getRecordingsDir?.();
+      if (dir) {
+        recordingsFolderPath = dir;
+        const dirEl = document.getElementById('m-drawer-dir');
+        if (dirEl) {
+          dirEl.textContent = dir;
+          dirEl.title = dir;
+        }
+      }
+    } catch {}
   }
 
   function revokeAudioUrl() {
@@ -70,15 +93,23 @@
   }
 
   function resetAudioRecording() {
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-      try { mediaRecorder.stop(); } catch {}
-    }
+    recSessionId++;
+    const oldRecorder = mediaRecorder;
     mediaRecorder = null;
+    if (oldRecorder) {
+      try { oldRecorder.ondataavailable = null; oldRecorder.onstop = null; } catch {}
+      if (oldRecorder.state !== 'inactive') {
+        try { oldRecorder.stop(); } catch {}
+      }
+    }
     cleanupAudioGraph();
     audioChunks = [];
     audioBlob = null;
+    savedForCurrentBlob = false;
     revokeAudioUrl();
     recState = 'idle';
+    const waiters = recStopWaiters.splice(0);
+    waiters.forEach((fn) => fn(null));
     const preview = document.getElementById('m-rec-preview');
     if (preview) {
       preview.removeAttribute('src');
@@ -123,23 +154,41 @@
     const clearBtn = document.getElementById('btn-meet-clear');
     if (clearBtn) clearBtn.title = ar ? 'مسح' : 'Clear';
 
+    const dirLbl = document.getElementById('m-drawer-dir-lbl');
+    if (dirLbl) dirLbl.textContent = ar ? 'مجلد الحفظ:' : 'Saves to:';
+
+    const hudRecBtn = document.getElementById('btn-meet-rec-now');
+    const hudRecLbl = hudRecBtn?.querySelector('[data-meet-lbl="rec"]');
+    if (hudRecBtn) {
+      const live = recState === 'recording' || recState === 'paused';
+      hudRecBtn.classList.toggle('is-live', live);
+      hudRecBtn.title = live
+        ? (ar ? 'إيقاف وحفظ التسجيل' : 'Stop & save recording')
+        : (ar ? 'بدء تسجيل صوت الاجتماع' : 'Start recording audio');
+      if (hudRecLbl) hudRecLbl.textContent = live ? (ar ? 'إيقاف' : 'Stop') : (ar ? 'تسجيل' : 'Rec');
+    }
+
     const recBtn = document.getElementById('btn-rec-mic');
     const pauseBtn = document.getElementById('btn-rec-pause');
+    const svgMic = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
+    const svgStop = '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+    const svgPlay = '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+    const svgPause = '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
     if (recBtn) {
       recBtn.classList.toggle('is-live', recState === 'recording' || recState === 'paused');
       if (recState === 'recording' || recState === 'paused') {
-        recBtn.textContent = ar ? '⏹️ إيقاف الميكروفون' : '⏹️ Stop Mic';
+        recBtn.innerHTML = `${svgStop}<span>${ar ? 'إيقاف الميكروفون' : 'Stop Mic'}</span>`;
       } else if (recState === 'recorded') {
-        recBtn.textContent = ar ? '🎙️ إعادة التسجيل' : '🎙️ Re-record';
+        recBtn.innerHTML = `${svgMic}<span>${ar ? 'إعادة التسجيل' : 'Re-record'}</span>`;
       } else {
-        recBtn.textContent = ar ? '🎙️ بدء التسجيل' : '🎙️ Record Mic';
+        recBtn.innerHTML = `${svgMic}<span>${ar ? 'بدء التسجيل' : 'Record Mic'}</span>`;
       }
     }
     if (pauseBtn) {
       pauseBtn.hidden = !(recState === 'recording' || recState === 'paused');
-      pauseBtn.textContent = recState === 'paused'
-        ? (ar ? '▶ استئناف' : '▶ Resume')
-        : (ar ? '⏸ إيقاف مؤقت' : '⏸ Pause');
+      pauseBtn.innerHTML = recState === 'paused'
+        ? `${svgPlay}<span>${ar ? 'استئناف' : 'Resume'}</span>`
+        : `${svgPause}<span>${ar ? 'إيقاف مؤقت' : 'Pause'}</span>`;
     }
   }
 
@@ -189,7 +238,7 @@
     const ar = isAr();
     if (mediaRecorder && (mediaRecorder.state === 'recording' || mediaRecorder.state === 'paused')) {
       await stopMicRecorder();
-      setStatus(ar ? 'اكتمل التسجيل · اضغط حفظ' : 'Recorded · Ready to save');
+      await saveRecordingSession({ autoFromMicStop: true });
       return;
     }
 
@@ -201,19 +250,24 @@
     resetAudioRecording();
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const sid = ++recSessionId;
       const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
         : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
-      mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+      const mr = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+      mediaRecorder = mr;
       audioChunks = [];
 
-      mediaRecorder.ondataavailable = (ev) => {
+      mr.ondataavailable = (ev) => {
+        if (sid !== recSessionId) return;
         if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
       };
-      mediaRecorder.onstop = () => {
+      mr.onstop = () => {
+        if (sid !== recSessionId) return;
         cleanupAudioGraph();
         if (audioChunks.length) {
-          audioBlob = new Blob(audioChunks, { type: mediaRecorder?.mimeType || 'audio/webm' });
+          audioBlob = new Blob(audioChunks, { type: mr.mimeType || 'audio/webm' });
+          savedForCurrentBlob = false;
           revokeAudioUrl();
           audioUrl = URL.createObjectURL(audioBlob);
           const preview = document.getElementById('m-rec-preview');
@@ -230,7 +284,7 @@
         waiters.forEach((fn) => fn(audioBlob));
       };
 
-      mediaRecorder.start(250);
+      mr.start(250);
       recState = 'recording';
       applyMeetingLabels();
       startLevelMeter(mediaStream);
@@ -273,7 +327,7 @@
     });
   }
 
-  async function saveRecordingSession() {
+  async function saveRecordingSession(opts = {}) {
     const ar = isAr();
     const b = getBridge();
     if (mediaRecorder && mediaRecorder.state !== 'inactive') {
@@ -281,7 +335,7 @@
     }
     const notesText = (state.notes || '').trim();
     if (!audioBlob && !notesText) {
-      setStatus(ar ? 'سجّل صوتاً أو اكتب ملاحظات أولاً' : 'Record audio or write notes first');
+      if (!opts.quiet) setStatus(ar ? 'سجّل صوتاً أو اكتب ملاحظات أولاً' : 'Record audio or write notes first');
       return;
     }
     setStatus(ar ? 'جاري الحفظ...' : 'Saving...');
@@ -294,8 +348,20 @@
         ext: 'webm',
       });
       if (res?.ok) {
+        savedForCurrentBlob = true;
+        recordingsFolderPath = res.dir || recordingsFolderPath;
+        lastSavedFilePath = res.audioPath || res.notesPath || res.dir || '';
+        const dirEl = document.getElementById('m-drawer-dir');
+        if (dirEl && recordingsFolderPath) {
+          dirEl.textContent = recordingsFolderPath;
+          dirEl.title = recordingsFolderPath;
+        }
         window.audioHaptics?.playCrystalChime?.(0.2);
-        setStatus(ar ? 'تم الحفظ في Documents و الرف الذكي ✅' : 'Saved to Documents & Shelf ✅');
+        const fileName = lastSavedFilePath ? lastSavedFilePath.split(/[\\/]/).pop() : '';
+        setStatus(
+          ar ? `تم الحفظ (${fileName || 'الملف'})` : `Saved (${fileName || 'file'})`,
+          lastSavedFilePath || recordingsFolderPath
+        );
       } else {
         setStatus(ar ? 'تعذر الحفظ المحلي' : (res?.error || 'Save failed'));
       }
@@ -320,8 +386,9 @@
       <div class="m-hud-rec"><span class="m-rec-dot"></span><span id="m-hud-timer">00:00</span></div>
       <div class="m-hud-title" id="m-hud-title" dir="auto">Meeting</div>
       <div class="m-hud-actions">
-        <button id="btn-meet-notes" type="button" class="m-hud-btn" title="Open recorder & notes">📝 <span data-meet-lbl="notes">Notes</span></button>
-        <button id="btn-meet-end" type="button" class="m-hud-btn m-hud-btn-end" title="Finish session">⏹️</button>
+        <button id="btn-meet-rec-now" type="button" class="m-hud-btn m-hud-btn-rec" title="Record Audio"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg><span data-meet-lbl="rec">Rec</span></button>
+        <button id="btn-meet-notes" type="button" class="m-hud-btn" title="Open recorder & notes"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span data-meet-lbl="notes">Notes</span></button>
+        <button id="btn-meet-end" type="button" class="m-hud-btn m-hud-btn-end" title="Finish session" aria-label="Finish session"><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
       </div>
     `;
 
@@ -336,24 +403,28 @@
           <span class="m-drawer-badge"><span class="m-rec-dot"></span><span id="m-drawer-app" hidden>Meeting</span></span>
           <input id="m-title-input" class="m-title-input" type="text" dir="auto" spellcheck="false" autocomplete="off" />
           <span id="m-drawer-timer" class="m-drawer-timer">00:00</span>
-          <button id="btn-meet-drawer-close" type="button" class="m-drawer-close-btn" title="Minimize to pill">✕</button>
+          <button id="btn-meet-drawer-close" type="button" class="m-drawer-close-btn" title="Minimize to pill" aria-label="Minimize"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
       </div>
       <div class="m-rec-bar">
-        <button id="btn-rec-mic" type="button" class="m-rec-btn m-rec-btn-start">🎙️ Record Mic</button>
-        <button id="btn-rec-pause" type="button" class="m-rec-btn" hidden>⏸ Pause</button>
+        <button id="btn-rec-mic" type="button" class="m-rec-btn m-rec-btn-start"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg><span>Record Mic</span></button>
+        <button id="btn-rec-pause" type="button" class="m-rec-btn" hidden><svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg><span>Pause</span></button>
         <div class="m-rec-meter" aria-hidden="true"><b id="m-rec-level"></b></div>
       </div>
       <audio id="m-rec-preview" class="m-rec-preview" controls hidden></audio>
+      <div class="m-drawer-path-row" id="m-drawer-dir-row" title="Open recordings folder" style="display:flex;align-items:center;gap:6px;font-size:10px;opacity:0.78;cursor:pointer;padding:2px 4px;border-radius:6px;background:rgba(255,255,255,0.04);">
+        <span id="m-drawer-dir-lbl" style="flex:none;font-weight:600;">Saves to:</span>
+        <span id="m-drawer-dir" dir="ltr" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;flex:1;min-width:0;">Documents\HyperNova Recordings</span>
+      </div>
       <div class="m-drawer-body">
         <textarea id="m-drawer-textarea" dir="auto" spellcheck="false"></textarea>
       </div>
       <div class="m-drawer-footer">
         <div class="m-drawer-actions">
-          <button id="btn-meet-save" type="button" class="m-drawer-save-btn">💾 <span data-meet-lbl="save">Save</span></button>
-          <button id="btn-meet-sync-tasks" type="button" class="m-drawer-sync-btn">⚡ <span data-meet-lbl="sync">Tasks</span></button>
-          <button id="btn-meet-open-dir" type="button" class="m-drawer-clear-btn">📂</button>
-          <button id="btn-meet-clear" type="button" class="m-drawer-clear-btn">🗑️</button>
+          <button id="btn-meet-save" type="button" class="m-drawer-save-btn"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span data-meet-lbl="save">Save</span></button>
+          <button id="btn-meet-sync-tasks" type="button" class="m-drawer-sync-btn"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span data-meet-lbl="sync">Tasks</span></button>
+          <button id="btn-meet-open-dir" type="button" class="m-drawer-clear-btn" aria-label="Open folder"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
+          <button id="btn-meet-clear" type="button" class="m-drawer-clear-btn" aria-label="Clear"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
         </div>
         <span id="m-drawer-status" class="m-drawer-status"></span>
       </div>
@@ -363,9 +434,27 @@
     clip.appendChild(hud);
     clip.appendChild(drawer);
 
+    document.getElementById('btn-meet-rec-now')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!isDrawerOpen) toggleDrawer(true);
+      toggleMicRecording();
+    });
+
     document.getElementById('btn-meet-notes')?.addEventListener('click', (e) => {
       e.stopPropagation();
       toggleDrawer();
+    });
+
+    document.getElementById('m-drawer-dir-row')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      getBridge()?.openRecordingsDir?.();
+    });
+
+    document.getElementById('m-drawer-status')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = e.currentTarget?.dataset?.openPath;
+      if (target) getBridge()?.openFilePath?.(target);
+      else getBridge()?.openRecordingsDir?.();
     });
 
     document.getElementById('btn-meet-end')?.addEventListener('click', (e) => {
@@ -426,6 +515,7 @@
     });
 
     applyMeetingLabels();
+    refreshRecordingsDir();
   }
 
   function startMeeting(appName = 'Call', title = '') {
@@ -456,6 +546,7 @@
     if (titleInput) titleInput.value = state.title;
     if (txt) txt.value = state.notes;
     applyMeetingLabels();
+    refreshRecordingsDir();
 
     clearInterval(timerInterval);
     const t1 = document.getElementById('m-hud-timer');
@@ -474,6 +565,23 @@
 
     if (!isDrawerOpen) {
       window.setNovaState?.('meeting', 2200);
+      if (recState === 'idle' && window.state?.features?.meetingRecordPrompt !== false) {
+        const ar = isAr();
+        setTimeout(() => {
+          if (!state.inMeeting || recState !== 'idle') return;
+          window.showIslandNotification?.({
+            app: appName || 'HyperNova',
+            time: ar ? 'الآن' : 'now',
+            title: ar ? `تم رصد اجتماع (${appName})` : `Meeting detected (${appName})`,
+            message: ar ? 'اضغط هنا لبدء تسجيل الصوت وتدوين الملاحظات' : 'Click here to start recording audio & notes',
+            ms: 7000,
+            onAction: () => {
+              toggleDrawer(true);
+              if (recState === 'idle') toggleMicRecording();
+            },
+          });
+        }, 700);
+      }
     }
   }
 
@@ -484,6 +592,9 @@
 
     if (mediaRecorder && mediaRecorder.state !== 'inactive') {
       await stopMicRecorder();
+    }
+    if (audioBlob && !savedForCurrentBlob) {
+      await saveRecordingSession({ autoFromMicStop: true, quiet: true });
     }
     cleanupAudioGraph();
 
@@ -506,7 +617,7 @@
       const msg = isAr()
         ? `انتهت الجلسة (${dur}) · تم حفظ الملاحظات (${notesLength} حرف)`
         : `Session ended (${dur}) · Notes saved (${notesLength} chars)`;
-      showToast('meet-end', isAr() ? 'اكتملت الجلسة ✅' : 'Session Finished ✅', msg, 0, 4500);
+      showToast('meet-end', isAr() ? 'اكتملت الجلسة' : 'Session Finished', msg, 0, 4500);
     }
   }
 
@@ -521,6 +632,7 @@
     }
     if (isDrawerOpen) {
       applyMeetingLabels();
+      refreshRecordingsDir();
       window.audioHaptics?.playWoodTap?.();
       const b = getBridge();
       b?.focusInput?.(true);
@@ -584,8 +696,8 @@
     const status = document.getElementById('m-drawer-status');
     if (status) {
       status.textContent = isAr()
-        ? `تم تصدير ${count} مهام إلى قائمة التركيز بنجاح! 🎯`
-        : `Exported ${count} task(s) to Focus successfully! 🎯`;
+        ? `تم تصدير ${count} مهام إلى قائمة التركيز بنجاح`
+        : `Exported ${count} task(s) to Focus successfully`;
     }
   }
 

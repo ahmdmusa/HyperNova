@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld('prefs', {
   window: (action) => ipcRenderer.send('prefs-window', action),
   previewReminder: () => ipcRenderer.send('reminder-preview'),
   previewAdhan: (voice) => ipcRenderer.send('adhan-preview', voice),
+  previewTone: (tone) => ipcRenderer.send('notif-tone-preview', tone),
+  getRecordingsDir: () => ipcRenderer.invoke('get-recordings-dir'),
+  selectRecordingsDir: () => ipcRenderer.invoke('select-recordings-dir'),
+  openRecordingsDir: () => ipcRenderer.send('open-recordings-dir'),
   testNovaState: (state) => ipcRenderer.send('test-nova-state', state),
   testNotification: (payload) => ipcRenderer.send('test-island-notification', payload),
   bridgeStatus: () => ipcRenderer.invoke('bridge-status'),
@@ -30,6 +34,7 @@ contextBridge.exposeInMainWorld('prefs', {
   deviceInfo: () => ipcRenderer.invoke('device-info'),
   setDeepFocus: (enabled) => ipcRenderer.invoke('set-deep-focus', enabled),
   getDeepFocus: () => ipcRenderer.invoke('get-deep-focus'),
+  onDeepFocusChanged: on('deep-focus-changed'),
   focusShield: {
     get: () => ipcRenderer.invoke('focus-shield-get'),
     set: (cfg) => ipcRenderer.invoke('focus-shield-set', cfg),
@@ -41,4 +46,6 @@ contextBridge.exposeInMainWorld('prefs', {
     deleteKey: () => ipcRenderer.invoke('ai-delete-key'),
     testKey: (cfg) => ipcRenderer.invoke('ai-test-key', cfg),
   },
+  openNotifHistoryFile: () => ipcRenderer.invoke('notif-history-open'),
+  clearNotifHistoryFile: () => ipcRenderer.invoke('notif-history-clear-file'),
 });

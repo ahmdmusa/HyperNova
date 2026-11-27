@@ -60,11 +60,11 @@
       island.classList.add('net-down');
       setTimeout(() => island.classList.remove('net-down'), 4600);
       showToast('net-off', n.link === 'none' ? (ar ? 'لا يوجد اتصال' : 'No connection') : (ar ? 'انقطع الإنترنت' : 'Internet lost'), '', 0, 4500);
-      note('📡', ar ? 'انقطع الإنترنت' : 'Internet lost');
+      note('<svg class="ln-ico" viewBox="0 0 24 24"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>', ar ? 'انقطع الإنترنت' : 'Internet lost');
     } else if (p.internet === false && n.internet) {
       const gone = downAt ? Date.now() - downAt : 0;
       showToast('net-on', ar ? 'عادت الشبكة للعمل' : 'Back online', gone ? ago(gone) : label(n), 0, 3500);
-      note('📶', `${ar ? 'عادت الشبكة' : 'Back online'} ${gone ? ago(gone) : ''}`.trim());
+      note('<svg class="ln-ico" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>', `${ar ? 'عادت الشبكة' : 'Back online'} ${gone ? ago(gone) : ''}`.trim());
       downAt = 0;
     } else if (n.link === 'wifi' && n.ssid && p.ssid && n.ssid !== p.ssid) {
       showToast('net-on', ar ? `متصل بـ ${n.ssid}` : `Connected to ${n.ssid}`, n.signal ? `${n.signal}%` : '', 0, 3000);

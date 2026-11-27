@@ -8,7 +8,7 @@
   const KIND_FEATURE = { ayah: 'remindAyah', dhikr: 'remindDhikr', dua: 'remindDua' };
   const WIDTH = 520;
   const V_WIDTH = 340; // docked to a side edge
-  const MAX_H = 340;
+  const MAX_H = 460;
 
   const everyMs = () => {
     const rate = state.features.tasbeehPerHour;
@@ -136,7 +136,7 @@
       measure.classList.add('ui');
       measure.style.width = `${w - 56}px`;
       measure.innerHTML = item.html;
-      const h = Math.min(MAX_H, Math.max(145, Math.ceil(measure.scrollHeight) + 98));
+      const h = Math.min(MAX_H, Math.max(145, Math.ceil(measure.scrollHeight) + 110));
       measure.classList.remove('ui');
       state.reminderSize = [w, h];
       island.style.setProperty('--rw', `${w}px`);
@@ -146,16 +146,20 @@
     // diacritics and Qur'anic marks (U+064B–065F, U+0670, U+06D6–06ED) add characters but no width
     const mainOnly = (item.text || '').replace(/\(([^)]+)\)/g, '').trim();
     const len = (mainOnly || item.text).replace(/[ً-ٰٟۖ-ۭ]/g, '').length;
-    const fs = len <= 40 ? 30 : len <= 80 ? 26 : 23;
+    const fs = len <= 40 ? 28 : len <= 80 ? 25 : len <= 160 ? 22 : 18.5;
     layer.style.setProperty('--rm-fs', `${fs}px`);
     measure.style.setProperty('--rm-fs', `${fs}px`);
     measure.style.width = `${w - 56}px`;
     measure.innerHTML = words(item);
     // Dynamic height calculation:
-    // padding top 18 + head 26 + gaps 12 + measured text + ref margin/height + padding bottom 26 + countdown bar 10
-    const refLen = (item.ref || '').length;
-    const refH = refLen > 45 ? 44 : refLen > 0 ? 28 : 0;
-    const h = Math.min(MAX_H, Math.max(145, Math.ceil(measure.scrollHeight) + 98 + refH));
+    // Reserve top/bottom card padding, header, gaps, multi-line reference, and footer timer bar.
+    const refText = item.ref || '';
+    const charsPerLine = Math.max(22, Math.floor((w - 56) / 7.5));
+    const estLines = refText ? Math.max(1, Math.ceil(refText.length / charsPerLine)) : 0;
+    const estRefH = estLines ? (estLines * 22 + 8) : 0;
+    const domRefH = refText ? ($('#rm-ref')?.scrollHeight || 0) : 0;
+    const refH = Math.max(estRefH, domRefH ? domRefH + 8 : 0);
+    const h = Math.min(MAX_H, Math.max(152, Math.ceil(measure.scrollHeight) + 108 + refH));
     state.reminderSize = [w, h];
     island.style.setProperty('--rw', `${w}px`);
     island.style.setProperty('--rh', `${h}px`);
@@ -175,7 +179,20 @@
   let fontReady = false;
   loadFonts().then(() => { fontReady = true; });
 
+  let manualPaused = false;
+  function syncPauseButton(paused) {
+    const btn = $('#rm-pause');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    btn.classList.toggle('is-paused', paused);
+    const lbl = paused ? 'Resume auto-close' : 'Pause auto-close';
+    btn.title = lbl;
+    btn.setAttribute('aria-label', lbl);
+  }
+
   function show(item) {
+    manualPaused = false;
+    syncPauseButton(false);
     layer.className = `layer l-reminder ${item.kind}`;
     const english = item.html != null;
     layer.dir = measure.dir = english ? 'ltr' : 'rtl';
@@ -192,18 +209,37 @@
     bar.style.width = '100%';
     render();
     positionIsland();
+    scheduleTick(250);
   }
 
   function hide() {
+    manualPaused = false;
+    syncPauseButton(false);
     state.reminderUntil = 0;
     state.hover = false; // don't spring open under the cursor when the card leaves
     schedule();
     render();
+    scheduleTick();
   }
 
   let cardHovered = false;
   layer.addEventListener('mouseenter', () => { cardHovered = true; });
   layer.addEventListener('mouseleave', () => { cardHovered = false; });
+
+  let tickTimer = null;
+  function scheduleTick(delay) {
+    clearTimeout(tickTimer);
+    tickTimer = null;
+    if (state.reminderUntil) {
+      tickTimer = setTimeout(tick, delay ?? 250);
+      return;
+    }
+    if (!feat('reminders')) return;
+    if (!nextAt) schedule();
+    const remaining = nextAt - Date.now();
+    const wait = remaining > 0 ? Math.max(250, Math.min(15000, remaining)) : 2000;
+    tickTimer = setTimeout(tick, delay ?? wait);
+  }
 
   function tick() {
     const now = Date.now();
@@ -211,7 +247,7 @@
     lastTick = now;
     if (state.reminderUntil) {
       if (!feat('reminders') && !previewing) return hide();
-      const reading = (state.hover || cardHovered) && (lastMode === 'reminder' || state.reminderUntil > now);
+      const reading = (manualPaused || state.hover || cardHovered) && (lastMode === 'reminder' || state.reminderUntil > now);
       layer.classList.toggle('paused', reading);
       if (reading) state.reminderUntil += dt;
       if (now >= state.reminderUntil) {
@@ -219,18 +255,33 @@
         return hide();
       }
       bar.style.width = `${Math.max(0, (state.reminderUntil - now) / total) * 100}%`;
+      scheduleTick(250);
       return;
     }
     if (!feat('reminders')) return;
     if (!nextAt) schedule();
-    if (now < nextAt) return;
+    if (now < nextAt) {
+      scheduleTick();
+      return;
+    }
     // wait for a calm moment: not while hidden, open, being dragged or showing a toast
-    if (focusing() || inQuietHours()) return;
-    if (window.sceneShowing?.()) return;
-    if (!state.visible || lastMode === 'expanded' || state.pinned || state.moving || (state.toast && now < state.toastUntil)) return;
+    if (focusing() || inQuietHours() || window.sceneShowing?.() || !state.visible || lastMode === 'expanded' || state.pinned || state.moving || (state.toast && now < state.toastUntil)) {
+      scheduleTick(2000);
+      return;
+    }
     show(draw());
   }
-  setInterval(tick, 250);
+  window.addEventListener('island:mode', () => {
+    if (!state.reminderUntil && feat('reminders') && nextAt && Date.now() >= nextAt && lastMode !== 'expanded') tick();
+  });
+  scheduleTick();
+
+  $('#rm-pause')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    manualPaused = !manualPaused;
+    layer.classList.toggle('paused', manualPaused || state.hover || cardHovered);
+    syncPauseButton(manualPaused);
+  });
 
   $('#rm-close').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -241,6 +292,7 @@
   // a new interval counts from now
   window.addEventListener('island:features', () => {
     if (nextAt && !state.reminderUntil && state.features.remindEvery !== nextEvery) schedule();
+    scheduleTick();
   });
 
   // other views open the big card for their own messages (welcome back, morning, breaks)

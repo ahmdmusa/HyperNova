@@ -267,7 +267,13 @@
       <div class="layer l-reminder" dir="rtl" lang="ar" aria-live="polite">
         <div class="rm-head">
           <span class="rm-badge"><svg class="s" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span id="rm-kind"></span></span>
-          <button class="rm-x" id="rm-close" aria-label="Close" title="Close"><svg class="s" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          <div class="rm-actions">
+            <button type="button" class="rm-x rm-pause" id="rm-pause" aria-label="Pause auto-close" aria-pressed="false" title="Pause auto-close">
+              <svg class="s i-rm-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>
+              <svg class="s i-rm-play" viewBox="0 0 24 24"><polygon points="8 5 19 12 8 19 8 5" fill="currentColor" stroke="none"/></svg>
+            </button>
+            <button type="button" class="rm-x" id="rm-close" aria-label="Close" title="Close"><svg class="s" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          </div>
         </div>
         <div class="rm-text" id="rm-text"></div>
         <div class="rm-ref" id="rm-ref"></div>
@@ -276,43 +282,44 @@
 
       <!-- focus: NeuroFocus Liquid Glass Command Bar / Single-Step Focus -->
       <div class="layer l-focus" dir="rtl" lang="ar" aria-live="polite">
-        <!-- Mode 1: Empty Omnibox Input (Image 1) -->
+        <!-- Mode 1: Empty Omnibox Input -->
         <div class="nf-input-bar" id="nf-input-bar">
           <div class="nf-input-row">
-            <input type="text" id="nf-task-input" class="nf-omnibox" placeholder="..عاش! اكتب مهمة جديدة" spellcheck="false" autocomplete="off" />
+            <input type="text" id="nf-task-input" class="nf-omnibox" placeholder="اكتب خطوة أو مهمة جديدة..." spellcheck="false" autocomplete="off" />
             <span class="nf-kbd">Enter ↵</span>
           </div>
           <div class="nf-bar-footer">
-            <span class="nf-status-tag"><i class="nf-pulse-dot"></i> محرك التركيز الذكي نشط</span>
+            <span class="nf-status-tag"><i class="nf-pulse-dot"></i> التركيز السريع جاهز</span>
             <span class="nf-shortcut-hint">Esc للإخفاء</span>
           </div>
         </div>
 
-        <!-- Mode 2: Single-Step Active Capsule (Image 2) -->
+        <!-- Mode 2: Single-Step Active Capsule -->
         <div class="nf-active-card" id="nf-active-card" hidden>
           <div class="nf-step-topline">
             <span id="nf-step-progress" class="nf-step-progress">الخطوة 1 من 3 · حوالي 10 دقائق</span>
             <div class="nf-topline-left">
-              <span id="nf-pomo-badge" class="nf-pomo-badge" title="مؤقت بومودورو"><i class="nf-pomo-ico">⏱️</i> <b id="nf-pomo-time">25:00</b></span>
-              <span id="nf-step-deadline" class="nf-step-deadline">التسليم: غداً</span>
+              <span id="nf-pomo-badge" class="nf-pomo-badge" title="مؤقت التركيز"><i class="nf-pomo-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/></svg></i> <b id="nf-pomo-time">25:00</b></span>
+              <span id="nf-step-deadline" class="nf-step-deadline">اليوم</span>
             </div>
           </div>
           <div id="nf-step-hero" class="nf-step-hero">
-            افتح المتصفح وضع الرابط في شريط العنوان فقط
+            خطوتك الحالية
           </div>
+          <div id="nf-step-hint" class="nf-step-hint" hidden></div>
           <div id="nf-substeps-container" class="nf-substeps-container"></div>
           <div class="nf-actions-row">
-            <button id="nf-btn-unstick" class="nf-btn nf-btn-unstick" title="كسر الشلل التنفيذي بخطوة فيزيائية لمدة دقيقتين">
-              <span id="nf-unstick-text">فك الشلل (دقيقتين)</span>
+            <button id="nf-btn-unstick" class="nf-btn nf-btn-unstick" title="بداية هادئة بدقيقتين لخطوة صغيرة">
+              <span id="nf-unstick-text">بداية سريعة (دقيقتين)</span>
             </button>
             <div class="nf-actions-left">
-              <button id="nf-btn-pomo-toggle" class="nf-btn nf-btn-pomo" title="تشغيل / إيقاف مؤقت بومودورو">▶</button>
+              <button id="nf-btn-pomo-toggle" class="nf-btn nf-btn-pomo" title="تشغيل / إيقاف المؤقت" aria-label="تشغيل المؤقت"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg></button>
               <button id="nf-btn-cancel" class="nf-btn nf-btn-cancel">إلغاء</button>
-              <button id="nf-btn-done" class="nf-btn nf-btn-done">تمت الخطوة ✓</button>
+              <button id="nf-btn-done" class="nf-btn nf-btn-done"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>تمت الخطوة</span></button>
             </div>
           </div>
           <div class="nf-bar-footer">
-            <span class="nf-status-tag"><i class="nf-pulse-dot"></i> محرك التركيز الذكي نشط</span>
+            <span class="nf-status-tag"><i class="nf-pulse-dot"></i> جلسة التركيز نشطة</span>
             <span class="nf-shortcut-hint">Esc للإخفاء</span>
           </div>
         </div>
@@ -384,7 +391,7 @@
             <button role="tab" data-tab="prayer" class="tab" aria-label="Prayer times">
               <svg class="s" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Prayer</span>
             </button>
-            <button role="tab" data-tab="timer" class="tab" aria-label="Timer">
+            <button role="tab" data-tab="timer" class="tab" aria-label="Timer" hidden>
               <svg class="s" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/></svg><span>Timer</span>
             </button>
             <button role="tab" data-tab="focus" class="tab" aria-label="NeuroFocus">
@@ -396,14 +403,17 @@
             <button role="tab" data-tab="notifs" class="tab" aria-label="Notifications History">
               <svg class="s" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>Notifs</span><i class="badge" id="notifs-badge"></i>
             </button>
+            <button type="button" class="more-tabs-btn" id="more-tabs-btn" hidden aria-haspopup="menu" aria-expanded="false" aria-controls="more-tabs-popover" aria-label="More tabs" title="More tabs">
+              <svg class="s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg><span id="more-tabs-label"></span><i class="badge" id="more-tabs-badge"></i>
+            </button>
           </nav>
+          <div class="more-tabs-popover" id="more-tabs-popover" role="menu" aria-label="More views" hidden></div>
           
           <!-- Topbar Right Zone: Clock Card + Explicit Collapse/Close Button -->
           <div class="topbar-right-zone">
             <div class="topbar-compact-clock-card" id="clock-card">
               <b id="x-clock" class="c-clock" dir="ltr"><span id="x-clock-time">--:--</span> <span id="x-clock-ampm">--</span></b>
-              <span id="x-hijri" class="c-hijri">--</span>
-              <span id="x-date" class="c-greg">--</span>
+              <div class="c-dates-row"><span id="x-hijri" class="c-hijri">--</span><span class="c-date-sep" aria-hidden="true">·</span><span id="x-date" class="c-greg">--</span></div>
             </div>
             <button class="topbar-close-btn" id="btn-collapse-island" title="تصغير الجزيرة (Collapse Island)" aria-label="Collapse Island">
               <svg class="s" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -411,6 +421,7 @@
           </div>
         </header>
 
+        <div class="views-viewport" id="views-viewport">
         <!-- MUSIC -->
         <section id="v-media" class="view none" role="tabpanel">
           <div class="empty">
@@ -467,7 +478,7 @@
                       <path d="M14 11h4M14 14h4M14 17h2"></path>
                     </svg>
                   </button>
-                  <button type="button" id="qr-btn-stop-radio" class="ctl quran-radio-btn qr-stop-btn" title="إيقاف راديو القرآن وإغلاقه (Stop Radio)" aria-label="Stop Radio" style="display:none; color:#f87171;">
+                  <button type="button" id="qr-btn-stop-radio" class="ctl quran-radio-btn qr-stop-btn" title="إيقاف راديو القرآن وإغلاقه (Stop Radio)" aria-label="Stop Radio" hidden style="color:#f87171;">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
                   </button>
                   <button data-cmd="prev" class="ctl" aria-label="Previous">
@@ -501,7 +512,7 @@
               <div class="apps-search-bar-wrap">
                 <svg class="apps-search-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input type="text" id="apps-live-search" class="apps-live-input" placeholder="Search applications or tools... (ابحث عن تطبيق أو أداة)" spellcheck="false" autocomplete="off" />
-                <button type="button" id="apps-live-clear" class="apps-clear-btn" hidden>✕</button>
+                <button type="button" id="apps-live-clear" class="apps-clear-btn" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
               </div>
             </div>
 
@@ -532,12 +543,51 @@
                   <span class="tool-ico calc-ico"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8v4H8zM9 14h.01M12 14h.01M15 14h.01M9 18h.01M12 18h.01M15 18h.01"/></svg></span>
                   <span class="tool-lbl" data-tool-lbl="calc">حاسبة</span>
                 </button>
-                <button type="button" class="tool-tile" id="tool-btn-terminal" title="Terminal / PowerShell">
-                  <span class="tool-ico term-ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></span>
-                  <span class="tool-lbl" data-tool-lbl="terminal">طرفية</span>
+                <button type="button" class="tool-tile" id="tool-btn-translate" title="Instant Translator & Offline WordWeb Dictionary">
+                  <span class="tool-ico trans-ico"><svg viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg></span>
+                  <span class="tool-lbl" data-tool-lbl="translate">ترجمة</span>
                 </button>
               </div>
               <div id="apps-color-history" class="apps-color-history" hidden></div>
+              <div id="apps-translate-panel" class="tr-panel" hidden>
+                <div class="tr-input-row">
+                  <button type="button" id="tr-close" class="tr-back-btn" aria-label="Close translator" title="Back">←</button>
+                  <input type="text" id="tr-input" class="tr-input" dir="auto" placeholder="Translate word or sentence... (ترجم كلمة أو جملة)" spellcheck="false" autocomplete="off" />
+                  <span id="tr-badge" class="tr-badge">WordWeb</span>
+                </div>
+                <div class="tr-lang-row">
+                  <select id="tr-src" class="tr-lang-pill" aria-label="Source language">
+                    <option value="auto">Detect · تلقائي</option>
+                    <option value="en">English</option>
+                    <option value="ar">العربية</option>
+                    <option value="fr">Français</option>
+                    <option value="de">Deutsch</option>
+                    <option value="es">Español</option>
+                    <option value="tr">Türkçe</option>
+                    <option value="ru">Русский</option>
+                    <option value="zh">中文</option>
+                    <option value="ja">日本語</option>
+                  </select>
+                  <button type="button" id="tr-swap" class="tr-swap-btn" aria-label="Swap languages" title="Swap languages (⇄)">⇄</button>
+                  <select id="tr-tgt" class="tr-lang-pill" aria-label="Target language">
+                    <option value="auto">Auto · الافتراضي</option>
+                    <option value="ar">العربية</option>
+                    <option value="en">English</option>
+                    <option value="fr">Français</option>
+                    <option value="de">Deutsch</option>
+                    <option value="es">Español</option>
+                    <option value="tr">Türkçe</option>
+                    <option value="ru">Русский</option>
+                    <option value="zh">中文</option>
+                    <option value="ja">日本語</option>
+                  </select>
+                </div>
+                <div class="tr-output-row">
+                  <button type="button" id="tr-copy" class="tr-copy-btn" title="Copy translation">Copy</button>
+                  <div id="tr-result" class="tr-result" dir="auto">—</div>
+                </div>
+                <div id="tr-wordweb" class="tr-wordweb" hidden></div>
+              </div>
             </div>
 
             <!-- Live Search Results Grid (when searching) -->
@@ -620,6 +670,10 @@
                     </svg>
                   </button>
                   <span id="pr-city" class="pr-city-txt">الزقازيق</span>
+                  <span id="pr-wx" class="pr-wx-chip" title="الطقس الحالي">
+                    <span id="pr-wx-ico" class="pr-wx-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></span>
+                    <b id="pr-wx-temp">--°</b>
+                  </span>
                   <span class="pr-sep-dot">•</span>
                   <span id="pr-method" class="pr-method-txt">هيئة المساحة المصرية</span>
                 </div>
@@ -645,6 +699,7 @@
                 <!-- Segmented Tabs + Category Badge -->
                 <div class="dua-tabs-group">
                   <div id="inspirationTabs" class="segmented-bar">
+                    <span class="pr-seg-thumb" id="pr-seg-thumb" aria-hidden="true"></span>
                     <button type="button" class="seg-btn seg-btn-active pr-daily-tab" data-daily="dua">دعاء اليوم</button>
                     <button type="button" class="seg-btn pr-daily-tab" data-daily="hadith">حديث اليوم</button>
                     <button type="button" class="seg-btn pr-daily-tab" data-daily="ayah">آية اليوم</button>
@@ -682,61 +737,39 @@
                 </p>
               </div>
 
-              <!-- Card Footer: Citation + Interactive Tasbih Counter -->
+              <!-- Card Footer: Citation -->
               <div class="dua-footer-bar">
-                <span id="pr-daily-ref" class="dua-ref-text">
-                  📖 جامع الترمذي (٣٥٢٢) وصحيح مسلم (٢٦٥٤) • حديث صحيح
+                <span class="dua-ref-wrap">
+                  <svg class="dua-ref-ico" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                  <span id="pr-daily-ref" class="dua-ref-text">جامع الترمذي (٣٥٢٢) وصحيح مسلم (٢٦٥٤) • حديث صحيح</span>
                 </span>
-                <button id="btnTasbihCount" type="button" class="dua-tasbih-btn">
-                  سبحة القراءة: <span id="tasbihNum" class="dua-tasbih-num">0</span> / 3
-                </button>
               </div>
 
             </div>
 
-          </div>
-        </section>
-
-        <!-- TIMER -->
-        <section id="v-timer" class="view" role="tabpanel">
-          <div class="timer">
-            <div class="ring">
-              <svg viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="50" cy="50" r="44" class="track"/>
-                <circle id="tm-ring" cx="50" cy="50" r="44" class="fill"/>
-              </svg>
-              <div class="ring-label">
-                <b id="tm-digits">0:00</b>
-                <span id="tm-state">Pick a time</span>
-              </div>
-            </div>
-            <div class="tm-side">
-              <div class="presets" role="group" aria-label="Presets">
-                <button data-min="1">1<small>m</small></button>
-                <button data-min="5">5<small>m</small></button>
-                <button data-min="10">10<small>m</small></button>
-                <button data-min="25">25<small>m</small></button>
-                <button id="tm-focus" class="focus-btn" title="Focus: work, then a break that starts by itself">
-                  <svg class="s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 2h6M17.5 6.5 19 5"/></svg>Focus
-                </button>
-              </div>
-              <div class="tm-actions">
-                <button id="tm-reset" class="pill" aria-label="Reset timer">
-                  <svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-                </button>
-                <button id="tm-start" class="pill primary">Start</button>
-              </div>
-            </div>
           </div>
         </section>
 
         <!-- SYSTEM -->
         <section id="v-system" class="view" role="tabpanel">
           <div class="sys">
-            <div class="card wx" id="wx-card">
-              <div class="wx-top"><svg class="s" id="wx-ico" viewBox="0 0 24 24"></svg><b id="wx-temp">--°</b></div>
-              <div class="wx-desc" id="wx-desc">Loading weather…</div>
-              <div class="sub" id="wx-meta"></div>
+            <div class="card wx" id="wx-card" role="button" tabindex="0" aria-label="12-Hour Weather Forecast">
+              <div class="wx-head">
+                <div class="wx-top">
+                  <div class="wx-icon-stage"><svg class="s wx-svg" id="wx-ico" viewBox="0 0 24 24"></svg></div>
+                  <div class="wx-temp-wrap">
+                    <b id="wx-temp">--°</b>
+                    <div class="wx-desc" id="wx-desc">Loading weather…</div>
+                  </div>
+                </div>
+                <button type="button" class="wx-12h-btn" id="wx-expand-btn" title="12-Hour Forecast">
+                  <span id="wx-expand-lbl">12h</span>
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+              <div class="wx-loc-row" id="wx-meta"></div>
+              <div class="wx-metrics" id="wx-metrics" hidden></div>
+              <div class="wx-hourly-strip" id="wx-hourly-strip" hidden></div>
             </div>
 
             <div class="card meters">
@@ -775,6 +808,20 @@
               <div id="clip-list" class="clip-list"></div>
             </div>
           </div>
+          <div class="wx-detail-overlay" id="wx-detail-overlay" hidden>
+            <div class="wx-detail-head">
+              <div class="wx-detail-title">
+                <svg class="s" id="wx-detail-ico" viewBox="0 0 24 24" width="16" height="16"></svg>
+                <span id="wx-detail-heading">12-Hour Detailed Forecast</span>
+                <span class="wx-detail-city" id="wx-detail-city"></span>
+              </div>
+              <div class="wx-detail-summary" id="wx-detail-summary"></div>
+              <button type="button" class="wx-detail-close" id="wx-detail-close" aria-label="Close">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <div class="wx-detail-grid" id="wx-detail-grid"></div>
+          </div>
         </section>
 
         <!-- NOTIFICATIONS HISTORY -->
@@ -787,7 +834,13 @@
               <b id="notifs-heading">Notifications History</b>
               <span class="notifs-count-pill" id="notifs-count">0</span>
             </div>
-            <button type="button" id="notifs-clear" class="mini-btn notifs-clear-btn">Clear all</button>
+            <div class="notifs-head-actions">
+              <button type="button" id="notifs-open-file" class="mini-btn notifs-file-btn" title="Open Notifications History File">
+                <svg class="s" viewBox="0 0 24 24" width="12" height="12"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span id="notifs-file-lbl">History File</span>
+              </button>
+              <button type="button" id="notifs-clear" class="mini-btn notifs-clear-btn">Clear all</button>
+            </div>
           </div>
           <div id="notifs-list" class="notifs-list"></div>
           <div id="notifs-empty" class="notifs-empty">
@@ -797,119 +850,249 @@
           </div>
         </section>
 
-        <!-- FOCUS / NEUROFOCUS -->
-        <section id="v-focus" class="view" role="tabpanel" dir="rtl" lang="ar">
+        <!-- FOCUS / NEUROFOCUS & POMODORO -->
+        <section id="v-focus" class="view" role="tabpanel">
           <div class="nf-container flex flex-col gap-2">
-            
-            <!-- Row 1: Header + Ambient Sound Picker + Deep Focus Toggle -->
-            <div class="nf-top-row">
-              <div class="nf-title-group">
-                <b class="nf-main-title" id="nf-ui-title">ركّز</b>
-                <span class="nf-streak-badge" id="nf-dash-streak">🔥 3 أيام</span>
-                <span class="nf-stats-mini" id="nf-dash-completed-steps">✓ 0 منجزة</span>
-              </div>
-              
-              <div class="nf-top-actions">
-                <!-- Sound Picker Dropdown Button -->
-                <div class="nf-sound-picker-wrap">
-                  <button type="button" id="nf-sound-picker-btn" class="nf-sound-picker-btn" title="اختيار صوت التركيز المحيطي" aria-label="أصوات التركيز">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-                    <span id="nf-active-sound-name">صامت</span>
-                    <svg class="nf-chevron-svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+
+            <!-- View 1: Dashboard (Tasks, Pomodoro, Sounds, Deep Focus, Ideas) -->
+            <div id="nf-dashboard-view" class="nf-dashboard-view">
+              <!-- Row 1: Mode Pill Toggle + Stats/Ideas + Sound Picker + Deep Focus Switch -->
+              <div class="nf-top-row">
+                <div class="nf-title-group">
+                  <b class="nf-main-title" id="nf-ui-title" hidden>ركّز</b>
+                  <div class="nf-mode-pill" id="nf-mode-switch" role="tablist" aria-label="Focus mode">
+                    <span class="nf-mode-thumb" id="nf-mode-thumb" aria-hidden="true"></span>
+                    <button type="button" class="nf-mode-tab active" id="nf-subtab-tasks" data-nf-sub="tasks" role="tab" aria-selected="true">المهام</button>
+                    <button type="button" class="nf-mode-tab" id="nf-subtab-pomo" data-nf-sub="pomodoro" role="tab" aria-selected="false">بومودورو</button>
+                  </div>
+                  <span class="nf-stats-mini" id="nf-dash-completed-steps">0 منجزة</span>
+                  <button type="button" id="nf-ideas-toggle-btn" class="nf-ideas-pill" title="صندوق الأفكار الملتقطة">
+                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+                    <span id="nf-ideas-count">0</span>
                   </button>
-                  <!-- Floating Dropdown Menu -->
-                  <div id="nf-sound-menu" class="nf-sound-menu" hidden>
-                    <button type="button" class="nf-sound-option active" data-sound="none">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
-                      <span id="snd-none">صامت</span>
+                </div>
+
+                <div class="nf-top-actions">
+                  <!-- Sound Picker Dropdown Button -->
+                  <div class="nf-sound-picker-wrap">
+                    <button type="button" id="nf-sound-picker-btn" class="nf-sound-picker-btn" title="اختيار صوت التركيز المحيطي" aria-label="أصوات التركيز">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                      <span id="nf-active-sound-name">صامت</span>
+                      <svg class="nf-chevron-svg" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
-                    <button type="button" class="nf-sound-option" data-sound="rain">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><path d="m8 19-2 3M12 19l-2 3M16 19l-2 3"/></svg>
-                      <span id="snd-rain">مطر</span>
+                    <!-- Floating Dropdown Menu -->
+                    <div id="nf-sound-menu" class="nf-sound-menu" hidden>
+                      <button type="button" class="nf-sound-option active" data-sound="none">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                        <span id="snd-none">صامت</span>
+                      </button>
+                      <button type="button" class="nf-sound-option" data-sound="rain">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><path d="m8 19-2 3M12 19l-2 3M16 19l-2 3"/></svg>
+                        <span id="snd-rain">مطر</span>
+                      </button>
+                      <button type="button" class="nf-sound-option" data-sound="nature">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg>
+                        <span id="snd-nature">طبيعة</span>
+                      </button>
+                      <button type="button" class="nf-sound-option" data-sound="library">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                        <span id="snd-library">مكتبة</span>
+                      </button>
+                      <button type="button" class="nf-sound-option" data-sound="night">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                        <span id="snd-night">سكون الليل</span>
+                      </button>
+                      <button type="button" class="nf-sound-option" data-sound="fajr">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6M4.93 4.93l4.24 4.24M2 12h6M20 12h2M12 18v4M4.93 19.07l4.24-4.24"/></svg>
+                        <span id="snd-fajr">الفجر</span>
+                      </button>
+                      <button type="button" class="nf-sound-option" data-sound="brown">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>
+                        <span id="snd-brown">بُنية</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Deep Focus Status / Toggle Switch -->
+                  <div id="nf-dash-deep-toggle" class="nf-compact-deep-switch" role="switch" aria-checked="false" title="تفعيل وضع التركيز العميق لحظر المشتتات">
+                    <span class="nf-deep-icon"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
+                    <span class="nf-deep-txt" id="nf-ui-deep-txt">التركيز العميق</span>
+                    <span class="nf-mini-toggle-pill"><i class="nf-knob"></i></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Optional inline alert banners (Prayer pause resume / Timer conflict) -->
+              <div id="nf-prayer-resume-bar" class="nf-inline-banner" hidden>
+                <span id="nf-prayer-resume-txt">توقف التركيز مؤقتاً عشان الأذان — جاهز تكمل؟</span>
+                <div class="nf-inline-banner-btns">
+                  <button type="button" id="nf-prayer-resume-btn" class="nf-pill-btn primary">استئناف</button>
+                  <button type="button" id="nf-prayer-dismiss-btn" class="nf-pill-btn">إنهاء</button>
+                </div>
+              </div>
+              <div id="nf-conflict-bar" class="nf-inline-banner warn" hidden>
+                <span id="nf-conflict-txt">في مؤقت شغال حالياً — نبدّله بالجلسة دي؟</span>
+                <div class="nf-inline-banner-btns">
+                  <button type="button" id="nf-conflict-switch-btn" class="nf-pill-btn primary">تبديل</button>
+                  <button type="button" id="nf-conflict-keep-btn" class="nf-pill-btn">إلغاء</button>
+                </div>
+              </div>
+
+              <!-- Ideas Inbox Drawer -->
+              <div id="nf-ideas-panel" class="nf-ideas-panel" hidden>
+                <div class="nf-ideas-head">
+                  <div class="nf-ideas-title-wrap">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
+                    <b id="nf-ideas-title">صندوق الأفكار الملتقطة</b>
+                  </div>
+                  <button type="button" id="nf-ideas-close" class="nf-pill-btn">رجوع للمهام</button>
+                </div>
+                <div class="nf-ideas-add-row">
+                  <input type="text" id="nf-idea-quick-input" class="nf-todo-input" placeholder="اكتب فكرة سريعة تحفظها لبعد الجلسة..." autocomplete="off" />
+                  <button type="button" id="nf-idea-quick-add" class="nf-pill-btn primary">+</button>
+                </div>
+                <div id="nf-ideas-list" class="nf-todo-list-scroll"></div>
+              </div>
+
+              <!-- Unified Card: Task Input Row + Filter Bar + Scrollable Steps -->
+              <div class="nf-input-card" id="nf-input-card">
+                <div class="nf-task-input-row">
+                  <div class="nf-cat-select-wrap">
+                    <select id="nf-task-cat-select" class="nf-cat-inline-select" title="فئة المهمة" aria-label="فئة المهمة">
+                      <option value="work">عمل</option>
+                      <option value="personal">شخصي</option>
+                      <option value="urgent">عاجل</option>
+                      <option value="project">مشاريع</option>
+                    </select>
+                  </div>
+                  <input type="text" id="nf-dash-task-input" class="nf-todo-input" placeholder="اكتب خطوة واحدة أو مهمة..." spellcheck="false" autocomplete="off" />
+                  <div class="nf-btn-actions-group">
+                    <button type="button" id="nf-btn-decompose" class="nf-btn-decomp" title="تفكيك المهمة لخطوات صغيرة بالذكاء الاصطناعي" aria-label="تفكيك بالذكاء الاصطناعي">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
+                      <span>فكك</span>
                     </button>
-                    <button type="button" class="nf-sound-option" data-sound="nature">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg>
-                      <span id="snd-nature">طبيعة</span>
+                    <button type="button" id="nf-dash-btn-unstick" class="nf-btn-2min" title="ابدأ دقيقتين فقط كبداية هادئة" aria-label="بدء دقيقتين">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                      <span>2د</span>
                     </button>
-                    <button type="button" class="nf-sound-option" data-sound="library">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                      <span id="snd-library">مكتبة</span>
-                    </button>
-                    <button type="button" class="nf-sound-option" data-sound="night">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                      <span id="snd-night">سكون الليل</span>
-                    </button>
-                    <button type="button" class="nf-sound-option" data-sound="fajr">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6M4.93 4.93l4.24 4.24M2 12h6M20 12h2M12 18v4M4.93 19.07l4.24-4.24"/></svg>
-                      <span id="snd-fajr">الفجر</span>
-                    </button>
-                    <button type="button" class="nf-sound-option" data-sound="brown">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>
-                      <span id="snd-brown">بُنية</span>
+                    <button type="button" id="nf-btn-add-task" class="nf-btn-add" title="إضافة مهمة" aria-label="إضافة مهمة">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                   </div>
                 </div>
 
-                <!-- Deep Focus Toggle Switch -->
-                <div id="nf-dash-deep-toggle" class="nf-compact-deep-switch" role="switch" aria-checked="false" title="تفعيل وضع القوة القاهرة لحظر المشتتات">
-                  <span class="nf-deep-icon"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
-                  <span class="nf-deep-txt" id="nf-ui-deep-txt">Deep Focus</span>
-                  <span class="nf-mini-toggle-pill"><i class="nf-knob"></i></span>
+                <!-- Row 3: Unified Filter Bar -->
+                <div class="nf-unified-filter-bar">
+                  <div class="nf-period-tabs-bar">
+                    <button type="button" class="nf-period-tab active" data-period="daily" id="nf-tab-daily">مهام اليوم</button>
+                    <button type="button" class="nf-period-tab" data-period="weekly" id="nf-tab-weekly">مهام الأسبوع</button>
+                    <button type="button" class="nf-period-tab" data-period="done" id="nf-tab-done">المكتملة</button>
+                  </div>
+                  <div class="nf-cat-filter-wrap">
+                    <select id="nf-cat-filter-select" class="nf-cat-filter-dropdown" title="تصفية حسب الفئة" aria-label="تصفية الفئة">
+                      <option value="all" id="nf-opt-all">الفئة: الكل</option>
+                      <option value="work" id="nf-opt-work">عمل</option>
+                      <option value="personal" id="nf-opt-personal">شخصي</option>
+                      <option value="urgent" id="nf-opt-urgent">عاجل</option>
+                      <option value="project" id="nf-opt-project">مشاريع</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Organized Scrollable Todo List -->
+                <div id="nf-dash-steps-list" class="nf-todo-list-scroll"></div>
+              </div>
+
+              <!-- Pomodoro Timer Pane (Mouse-first: click dial, wheel adjust, presets) -->
+              <div id="v-timer" class="nf-pomo-pane" hidden>
+                <div class="timer">
+                  <div class="tm-dial-wrap">
+                    <div class="ring" id="tm-dial" role="button" tabindex="0" title="Click to Start/Pause · Scroll wheel to adjust minutes">
+                      <svg viewBox="0 0 100 100" aria-hidden="true">
+                        <circle cx="50" cy="50" r="44" class="track"/>
+                        <circle id="tm-ring" cx="50" cy="50" r="44" class="fill"/>
+                      </svg>
+                      <div class="ring-label">
+                        <b id="tm-digits">0:00</b>
+                        <span id="tm-state">اختر أو لف العجلة</span>
+                      </div>
+                    </div>
+                    <div class="tm-step-bar">
+                      <button type="button" id="tm-minus" class="tm-step-btn" title="-1 min">-1</button>
+                      <button type="button" id="tm-plus" class="tm-step-btn" title="+1 min">+1</button>
+                    </div>
+                  </div>
+                  <div class="tm-side">
+                    <div class="presets" role="group" aria-label="Presets">
+                      <button type="button" data-min="5">5<small>m</small></button>
+                      <button type="button" data-min="10">10<small>m</small></button>
+                      <button type="button" data-min="15">15<small>m</small></button>
+                      <button type="button" data-min="25">25<small>m</small></button>
+                      <button type="button" data-min="45">45<small>m</small></button>
+                      <button type="button" data-min="60">60<small>m</small></button>
+                      <button type="button" id="tm-focus" class="focus-btn" title="Focus cycle: work then break">
+                        <svg class="s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 2h6M17.5 6.5 19 5"/></svg><span id="tm-focus-lbl">بومودورو</span>
+                      </button>
+                    </div>
+                    <div class="tm-actions">
+                      <button type="button" id="tm-reset" class="pill" aria-label="Reset timer">
+                        <svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                      </button>
+                      <button type="button" id="tm-start" class="pill primary">ابدأ</button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Row 2: Unified Card: Task Input Row + Filter Bar + Scrollable Steps -->
-            <div class="nf-input-card">
-              <div class="nf-task-input-row">
-                <div class="nf-cat-select-wrap">
-                  <select id="nf-task-cat-select" class="nf-cat-inline-select" title="فئة المهمة" aria-label="فئة المهمة">
-                    <option value="work">💼 عمل</option>
-                    <option value="personal">👤 شخصي</option>
-                    <option value="urgent">⚡ عاجل</option>
-                    <option value="project">🎯 مشاريع</option>
-                  </select>
+            <!-- View 2: Focused Session Mode -->
+            <div id="nf-session-view" class="nf-session-view" hidden>
+              <div class="nf-sess-meta">
+                <span id="nf-sess-badge" class="nf-sess-badge">جلسة تركيز</span>
+                <span id="nf-sess-deep-ind" class="nf-sess-deep-ind" hidden>التركيز العميق نشط</span>
+              </div>
+              <div id="nf-sess-title" class="nf-sess-title">خطوتك الحالية</div>
+              <div id="nf-sess-hint" class="nf-sess-hint" hidden></div>
+
+              <!-- Standard active timer + <=4 action buttons -->
+              <div id="nf-sess-controls" class="nf-sess-controls">
+                <div class="nf-sess-clock-box">
+                  <span id="nf-sess-time" class="nf-sess-time">25:00</span>
+                  <button type="button" id="nf-sess-toggle" class="nf-sess-icon-btn" title="إيقاف / استئناف المؤقت" aria-label="إيقاف / استئناف المؤقت">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                  </button>
                 </div>
-                <input type="text" id="nf-dash-task-input" class="nf-todo-input" placeholder="اكتب مهمتك أو مشروعك هنا..." spellcheck="false" autocomplete="off" />
-                <div class="nf-btn-actions-group">
-                  <button type="button" id="nf-btn-decompose" class="nf-btn-decomp" title="تفكيك المشروع لخطوات ذكية بالذكاء الاصطناعي" aria-label="تفكيك بالذكاء الاصطناعي">
-                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/></svg>
-                    <span>فكك</span>
-                  </button>
-                  <button type="button" id="nf-dash-btn-unstick" class="nf-btn-2min" title="ابدأ دقيقتين فقط لكسر التسويف" aria-label="بدء دقيقتين">
-                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                    <span>2د</span>
-                  </button>
-                  <button type="button" id="nf-btn-add-task" class="nf-btn-add" title="إضافة مهمة" aria-label="إضافة مهمة">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  </button>
+                <div class="nf-sess-actions">
+                  <button type="button" id="nf-sess-unstick" class="nf-pill-btn subtle" title="عرض خطوة أصغر للبدء">عالق؟ صغّر الخطوة</button>
+                  <button type="button" id="nf-sess-exit" class="nf-pill-btn">خروج</button>
+                  <button type="button" id="nf-sess-done" class="nf-pill-btn success">تمت</button>
                 </div>
               </div>
 
-              <!-- Row 3: Unified Filter Bar -->
-              <div class="nf-unified-filter-bar">
-                <div class="nf-period-tabs-bar">
-                  <button type="button" class="nf-period-tab active" data-period="daily" id="nf-tab-daily">📅 مهام اليوم</button>
-                  <button type="button" class="nf-period-tab" data-period="weekly" id="nf-tab-weekly">🗓️ مهام الأسبوع</button>
-                  <button type="button" class="nf-period-tab" data-period="done" id="nf-tab-done">✅ المكتملة</button>
-                </div>
-                <div class="nf-cat-filter-wrap">
-                  <select id="nf-cat-filter-select" class="nf-cat-filter-dropdown" title="تصفية حسب الفئة" aria-label="تصفية الفئة">
-                    <option value="all" id="nf-opt-all">📌 الفئة: الكل</option>
-                    <option value="work" id="nf-opt-work">💼 عمل</option>
-                    <option value="personal" id="nf-opt-personal">👤 شخصي</option>
-                    <option value="urgent" id="nf-opt-urgent">⚡ عاجل</option>
-                    <option value="project" id="nf-opt-project">🎯 مشاريع</option>
-                  </select>
+              <!-- 2-Minute End Explicit Confirmation -->
+              <div id="nf-two-min-confirm" class="nf-two-min-confirm" hidden>
+                <div id="nf-2m-question" class="nf-2m-question">خلصت الدقيقتين! نكمّل في جلسة كاملة بنفس الخطوة؟</div>
+                <div class="nf-sess-actions">
+                  <button type="button" id="nf-2m-finish" class="nf-pill-btn">كفاية كده</button>
+                  <button type="button" id="nf-2m-continue" class="nf-pill-btn primary">نعم، كمّل جلسة كاملة</button>
                 </div>
               </div>
+            </div>
 
-              <!-- Organized Scrollable Todo List -->
-              <div id="nf-dash-steps-list" class="nf-todo-list-scroll"></div>
+            <!-- View 3: Neutral Post-Session Summary + Curated Break Options + Ideas -->
+            <div id="nf-post-session" class="nf-post-session" hidden>
+              <div id="nf-post-line" class="nf-post-line">الخطوة: — · المدة: 0 د · أفكار ملتقطة: 0</div>
+              <div id="nf-post-break-picks" class="nf-post-break-picks"></div>
+              <div id="nf-post-ideas" class="nf-post-ideas" hidden></div>
+              <div class="nf-post-actions">
+                <button type="button" id="nf-post-break-btn" class="nf-pill-btn">استراحة</button>
+                <button type="button" id="nf-post-next-btn" class="nf-pill-btn primary">الخطوة التالية</button>
+              </div>
             </div>
 
           </div>
         </section>
+        </div>
       </div>
     </div>
   

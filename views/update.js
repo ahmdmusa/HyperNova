@@ -3,7 +3,6 @@
 // the app quits).
 (() => {
   bridge.onUpdate((u) => {
-    showToast('update', `Update ready · ${u.version}`, 'Update now', 0, 20000);
-    state.toastAction = () => bridge.installUpdate();
+    showToast('update', `Update ready · ${u.version}`, 'Update now', 0, 20000, () => bridge.installUpdate());
   });
 })();

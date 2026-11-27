@@ -774,7 +774,8 @@
     }
     const stopRadioBtn = document.getElementById('qr-btn-stop-radio');
     if (stopRadioBtn) {
-      stopRadioBtn.style.display = state.isRadioMode ? 'inline-flex' : 'none';
+      stopRadioBtn.hidden = !state.isRadioMode;
+      stopRadioBtn.style.display = '';
       stopRadioBtn.onclick = (e) => {
         e.stopPropagation();
         state.isRadioMode = false;
@@ -897,37 +898,49 @@
     }
     pillsBar.style.display = 'flex';
 
-    // Populate Pills matching reference screenshot
-    const isFav = state.favorites.includes(state.surah);
+    // Populate 2-row Pills matching clean RTL/LTR stacked controls
     const styleShort = reciter.style.includes('مجود') ? 'مجود' : 'مرتل';
     const reciterDisplayName = reciter.shortName.includes('(') ? reciter.shortName : `${reciter.shortName} (${styleShort})`;
     pillsBar.innerHTML = `
-      <button type="button" id="qr-pill-reciter" class="qr-pill-btn qr-pill-gold" title="تغيير القارئ (10 قراء)" aria-label="اختيار القارئ">
-        <span>${reciterDisplayName}</span>
-        ${SVG_ICONS.chevronDown}
-      </button>
+      <div class="qr-pills-row qr-pills-row-top">
+        <button type="button" id="qr-pill-reciter" class="qr-pill-btn qr-pill-gold" title="تغيير القارئ (10 قراء)" aria-label="اختيار القارئ">
+          <span>${reciterDisplayName}</span>
+          ${SVG_ICONS.chevronDown}
+        </button>
+        <div class="qr-mode-toggle" id="qr-mode-toggle" role="group" aria-label="وضع التشغيل">
+          <button type="button" class="qr-mode-opt ${state.isLiveStream ? 'active live' : ''}" data-qr-mode="live" aria-pressed="${state.isLiveStream ? 'true' : 'false'}" title="الاستماع للبث المباشر 24 ساعة لإذاعة القرآن الكريم">
+            <span class="qr-live-dot"></span>
+            <span>بث مباشر 24 ساعة</span>
+          </button>
+          <button type="button" class="qr-mode-opt ${!state.isLiveStream ? 'active surah' : ''}" data-qr-mode="surah" aria-pressed="${!state.isLiveStream ? 'true' : 'false'}" title="تلاوة السور والآيات مع اختيار السورة والآية">
+            <span>السور والآيات</span>
+          </button>
+        </div>
+      </div>
       ${!state.isLiveStream ? `
-      <button type="button" id="qr-pill-surah" class="qr-pill-btn qr-pill-emerald" title="اختيار السورة من 114 سورة" aria-label="اختيار السورة">
-        <span>${toArabicDigits(surahObj.id)}. سورة ${surahObj.name}</span>
-        ${SVG_ICONS.chevronDown}
-      </button>
-      <div class="qr-ayah-select-wrapper">
-        <select id="qr-select-ayah" class="qr-ayah-select" title="الانتقال لآية محددة" aria-label="اختيار الآية">
-          ${Array.from({ length: surahObj.ayahCount }, (_, i) => i + 1)
-            .map(a => `<option value="${a}" ${a === state.ayah ? 'selected' : ''}>الآية: ${toArabicDigits(a)}/${toArabicDigits(surahObj.ayahCount)}</option>`)
-            .join('')}
-        </select>
-      </div>` : `
-      <div class="qr-pill-btn qr-pill-live" title="البث المباشر نشط على مدار الساعة" style="cursor:default;">
-        <span class="qr-live-dot"></span>
-        <span>بث مباشر 24 ساعة</span>
-      </div>`}
-      <button type="button" id="qr-btn-fav" class="qr-fav-btn ${isFav ? 'active' : ''}" title="${isFav ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}" aria-label="المفضلة">
-        ${SVG_ICONS.star}
-      </button>
+      <div class="qr-pills-row qr-pills-row-sub">
+        <button type="button" id="qr-pill-surah" class="qr-pill-btn qr-pill-emerald" title="اختيار السورة من 114 سورة" aria-label="اختيار السورة">
+          <span>${toArabicDigits(surahObj.id)}. سورة ${surahObj.name}</span>
+          ${SVG_ICONS.chevronDown}
+        </button>
+        <div class="qr-ayah-select-wrapper">
+          <select id="qr-select-ayah" class="qr-ayah-select" title="الانتقال لآية محددة" aria-label="اختيار الآية">
+            ${Array.from({ length: surahObj.ayahCount }, (_, i) => i + 1)
+              .map(a => `<option value="${a}" ${a === state.ayah ? 'selected' : ''}>الآية: ${toArabicDigits(a)}/${toArabicDigits(surahObj.ayahCount)}</option>`)
+              .join('')}
+          </select>
+        </div>
+      </div>` : ''}
     `;
 
     // Bind Pills events
+    pillsBar.querySelectorAll('[data-qr-mode]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setLiveStreamMode(btn.dataset.qrMode === 'live');
+      });
+    });
+
     document.getElementById('qr-pill-reciter')?.addEventListener('click', (e) => {
       e.stopPropagation();
       toggleReciterPopover();
@@ -996,6 +1009,22 @@
   }
 
   // Update Transport Extra Vector Buttons with Divider Line
+  let optsPopoverOpen = false;
+
+  function setOptsPopoverOpen(open) {
+    optsPopoverOpen = Boolean(open);
+    const pop = document.getElementById('qr-opts-popover');
+    const btn = document.getElementById('qr-btn-opts');
+    if (pop) pop.hidden = !optsPopoverOpen;
+    if (btn) btn.setAttribute('aria-expanded', optsPopoverOpen ? 'true' : 'false');
+  }
+
+  function getRepeatShortLabel() {
+    if (state.repeatMode === '1') return 'تكرار الآية';
+    if (state.repeatMode === 'A') return 'تشغيل تتابعي';
+    return 'تكرار السورة';
+  }
+
   function updateExtraControls() {
     let extraContainer = document.getElementById('qr-extra-transport');
     if (!extraContainer) {
@@ -1007,66 +1036,82 @@
       transport.appendChild(extraContainer);
     }
 
-    if (!state.isRadioMode) {
+    if (!state.isRadioMode || state.isLiveStream) {
+      optsPopoverOpen = false;
       extraContainer.style.display = 'none';
       return;
     }
     extraContainer.style.display = 'flex';
 
-    if (state.isLiveStream) {
+    const collapseExtras = window.state?.features?.hideSecondaryControls === true;
+    const hasCustomMode = Boolean(!state.isLiveStream && (state.playbackSpeed !== 1 || state.repeatMode === '1'));
+    const optsIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg>`;
+
+    const repeatRowHtml = `
+      <button type="button" id="qr-btn-repeat" class="qr-opt-row qr-repeat-ctl ${state.repeatMode === '1' ? 'active' : ''}" role="menuitem" title="نمط التكرار: ${getRepeatTooltip()}" aria-label="نمط التكرار">
+        <span class="qr-opt-ico">${state.repeatMode === '1' ? SVG_ICONS.repeatAyah : state.repeatMode === 'A' ? SVG_ICONS.repeatAuto : SVG_ICONS.repeatSurah}</span>
+        <span class="qr-opt-lbl">${getRepeatShortLabel()}</span>
+        <span class="qr-opt-val">${state.repeatMode || 'S'}</span>
+      </button>
+    `;
+
+    const speedRowHtml = `
+      <button type="button" id="qr-btn-speed" class="qr-opt-row ${state.playbackSpeed !== 1 ? 'active' : ''}" role="menuitem" title="سرعة التلاوة (${state.playbackSpeed}x)" aria-label="سرعة التلاوة">
+        <span class="qr-opt-ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></span>
+        <span class="qr-opt-lbl">سرعة التلاوة</span>
+        <span class="qr-opt-val">${state.playbackSpeed}x</span>
+      </button>
+    `;
+
+    if (collapseExtras) {
+      extraContainer.classList.remove('inline-mode');
       extraContainer.innerHTML = `
         <span class="qr-transport-divider"></span>
-        <button type="button" id="qr-btn-live" class="ctl mini-icon-btn active" title="البث المباشر نشط 24/7 (انقر للعودة لتلاوة السور والآيات)" aria-label="البث المباشر">
-          ${SVG_ICONS.broadcast}
+        <button type="button" id="qr-btn-opts" class="ctl mini-icon-btn qr-opts-btn ${hasCustomMode ? 'has-active' : ''}" title="خيارات التلاوة (${getRepeatShortLabel()} • ${state.playbackSpeed}x)" aria-label="خيارات التلاوة" aria-haspopup="menu" aria-expanded="${optsPopoverOpen ? 'true' : 'false'}" aria-controls="qr-opts-popover">
+          ${optsIcon}
+          ${hasCustomMode ? '<i class="qr-opts-dot" aria-hidden="true"></i>' : ''}
         </button>
+        <div id="qr-opts-popover" class="qr-opts-popover" role="menu" aria-label="خيارات التلاوة" ${optsPopoverOpen ? '' : 'hidden'}>
+          ${repeatRowHtml}
+          ${speedRowHtml}
+        </div>
       `;
     } else {
-      extraContainer.innerHTML = `
-        <!-- Divider line matching user reference -->
-        <span class="qr-transport-divider"></span>
-        
-        <!-- 3-State Repeat Button with Dynamic Animated SVGs + Corner Badge (S / 1 / A) -->
-        <button type="button" id="qr-btn-repeat" class="ctl mini-icon-btn qr-repeat-ctl" title="نمط التكرار: ${getRepeatTooltip()}" aria-label="نمط التكرار">
+      optsPopoverOpen = false;
+      extraContainer.classList.add('inline-mode');
+      const inlineRepeat = `
+        <button type="button" id="qr-btn-repeat" class="ctl mini-icon-btn qr-inline-ctl ${state.repeatMode === '1' ? 'active' : ''}" title="نمط التكرار: ${getRepeatTooltip()}" aria-label="نمط التكرار">
           ${state.repeatMode === '1' ? SVG_ICONS.repeatAyah : state.repeatMode === 'A' ? SVG_ICONS.repeatAuto : SVG_ICONS.repeatSurah}
-          <span class="qr-rep-badge">${state.repeatMode || 'S'}</span>
+          <span class="qr-repeat-badge">${state.repeatMode || 'S'}</span>
         </button>
-        
-        <!-- 24/7 Live Stream Toggle Button -->
-        <button type="button" id="qr-btn-live" class="ctl mini-icon-btn" title="تفعيل البث المباشر 24 ساعة للراديو" aria-label="البث المباشر">
-          ${SVG_ICONS.broadcast}
-        </button>
-        
-        <!-- Playback Speed Button -->
-        <button type="button" id="qr-btn-speed" class="ctl mini-icon-btn" title="سرعة التلاوة (${state.playbackSpeed}x)" aria-label="سرعة التلاوة">
+      `;
+      const inlineSpeed = `
+        <button type="button" id="qr-btn-speed" class="ctl mini-icon-btn qr-inline-ctl qr-speed-pill ${state.playbackSpeed !== 1 ? 'active' : ''}" title="سرعة التلاوة (${state.playbackSpeed}x)" aria-label="سرعة التلاوة">
           <span class="qr-speed-txt">${state.playbackSpeed}x</span>
         </button>
       `;
+      extraContainer.innerHTML = `
+        <span class="qr-transport-divider"></span>
+        ${inlineRepeat}
+        ${inlineSpeed}
+      `;
     }
+
+    document.getElementById('qr-btn-opts')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const opening = !optsPopoverOpen;
+      closeAllPopovers();
+      setOptsPopoverOpen(opening);
+    });
 
     // Repeat button listener
     document.getElementById('qr-btn-repeat')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      const btn = e.currentTarget;
       if (state.repeatMode === 'S') state.repeatMode = '1';
       else if (state.repeatMode === '1') state.repeatMode = 'A';
       else state.repeatMode = 'S';
       saveState();
       updateUI();
-      // Smooth Pop/Rotate Animation
-      const newBtn = document.getElementById('qr-btn-repeat');
-      if (newBtn) {
-        newBtn.classList.remove('qr-btn-pop');
-        void newBtn.offsetWidth;
-        newBtn.classList.add('qr-btn-pop');
-      }
-    });
-
-    // Live Stream listener
-    document.getElementById('qr-btn-live')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      state.isLiveStream = !state.isLiveStream;
-      saveState();
-      playCurrent();
     });
 
     // Speed button listener
@@ -1083,6 +1128,15 @@
     });
   }
 
+  function setLiveStreamMode(isLive) {
+    const next = !!isLive;
+    if (state.isLiveStream === next) return;
+    state.isLiveStream = next;
+    closeAllPopovers();
+    saveState();
+    playCurrent();
+  }
+
   function getRepeatTooltip() {
     if (state.repeatMode === 'S') return 'تكرار السورة كاملة [S]';
     if (state.repeatMode === '1') return 'تكرار الآية الحالية للمراجعة والتدبر [1]';
@@ -1093,6 +1147,7 @@
   function closeAllPopovers() {
     document.getElementById('qr-popover-reciters')?.remove();
     document.getElementById('qr-popover-surahs')?.remove();
+    setOptsPopoverOpen(false);
   }
 
   function toggleReciterPopover() {
@@ -1112,7 +1167,7 @@
           ${SVG_ICONS.microphone}
           <b>اختيار القارئ (10 قراء)</b>
         </div>
-        <button type="button" class="qr-pop-close" id="qr-pop-reciters-close" aria-label="إغلاق">✕</button>
+        <button type="button" class="qr-pop-close" id="qr-pop-reciters-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
       <div class="qr-pop-list">
         ${QURAN_RECITERS.map(r => `
@@ -1122,7 +1177,7 @@
               <span class="qr-reciter-name">${r.name}</span>
               <span class="qr-reciter-sub">${r.style} · ${r.country}</span>
             </div>
-            ${r.id === state.reciterId ? '<span class="qr-check">✓</span>' : ''}
+            ${r.id === state.reciterId ? '<span class="qr-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : ''}
           </div>
         `).join('')}
       </div>
@@ -1188,7 +1243,7 @@
             <button type="button" class="qr-item-fav-btn ${isFav ? 'active' : ''}" data-fav-surah="${s.id}" title="المفضلة" aria-label="إضافة للمفضلة">
               ${SVG_ICONS.star}
             </button>
-            ${isActive ? '<span class="qr-check">✓</span>' : ''}
+            ${isActive ? '<span class="qr-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>' : ''}
           </div>
         `;
       }).join('');
@@ -1226,7 +1281,7 @@
           <input type="text" id="qr-surah-search" class="qr-search-input" placeholder="بحث عن سورة بالاسم أو الرقم..." autocomplete="off">
           <button type="button" id="qr-filter-favs" class="qr-fav-filter-btn" title="عرض السور المفضلة فقط" aria-label="تصفية المفضلة">${SVG_ICONS.star}</button>
         </div>
-        <button type="button" class="qr-pop-close" id="qr-pop-surahs-close" aria-label="إغلاق">✕</button>
+        <button type="button" class="qr-pop-close" id="qr-pop-surahs-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
       <div class="qr-pop-list"></div>
     `;
@@ -1303,16 +1358,30 @@
     // window.quranRadio in renderer.js when state.isRadioMode is true. Avoid attaching
     // duplicate listeners here so clicks never fire twice.
 
-    // Close popovers on click outside
+    // Close popovers on click outside or Escape
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.qr-glass-popover') && !e.target.closest('.qr-pill-btn')) {
+      if (
+        !e.target.closest('.qr-glass-popover') &&
+        !e.target.closest('.qr-pill-btn') &&
+        !e.target.closest('#qr-opts-popover') &&
+        !e.target.closest('#qr-btn-opts')
+      ) {
         closeAllPopovers();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && optsPopoverOpen) {
+        setOptsPopoverOpen(false);
+        document.getElementById('qr-btn-opts')?.focus();
       }
     });
 
     if (state.isRadioMode) {
       updateUI();
     }
+    window.addEventListener('island:features', () => {
+      if (state.isRadioMode) updateExtraControls();
+    });
   }
 
   // Export APIs for integration with Adhan priority ducking and Preferences cache manager

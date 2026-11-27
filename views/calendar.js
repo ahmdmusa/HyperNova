@@ -37,9 +37,8 @@
       const startId = `${ev.id}|start`;
       if (left <= 0 && left > -60000 && !fired.has(startId)) {
         fired.add(startId);
-        showToast('meet-now', ev.title, ev.link ? 'Join' : 'Now', 0, 12000);
-        note('📅', `Meeting started: ${ev.title}`);
-        if (ev.link) state.toastAction = () => bridge.openMeeting(ev.link);
+        showToast('meet-now', ev.title, ev.link ? 'Join' : 'Now', 0, 12000, ev.link ? () => bridge.openMeeting(ev.link) : null);
+        note('<svg class="ln-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>', `Meeting started: ${ev.title}`);
         island.classList.add('meet-flash');
         setTimeout(() => island.classList.remove('meet-flash'), 12200);
         playTones([[0, 660], [0.18, 880]], { peak: 0.16, decay: 0.5 });

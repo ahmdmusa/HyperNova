@@ -23,7 +23,7 @@ module.exports = function registerTier2(harness) {
 
     harness.test('TC-T2-F1-02: Stale / Destroyed Native HWND Handling', () => {
       const helperCs = fs.readFileSync(path.join(ROOT_DIR, 'helper', 'NovaHelper.cs'), 'utf8');
-      harness.assertMatch(helperCs, /try\s*\{\s*return\s*SetWindowPos[\s\S]*?\}\s*catch\s*\{[\s\S]*?return\s*false;\s*\}/, 'EnsureTopmost must wrap SetWindowPos in try-catch block');
+      harness.assertMatch(helperCs, /try\s*\{[\s\S]*?return\s*SetWindowPos[\s\S]*?\}\s*catch\s*\{[\s\S]*?return\s*false;\s*\}/, 'EnsureTopmost must wrap SetWindowPos in try-catch block');
     });
 
     harness.test('TC-T2-F1-03: Multi-Monitor Secondary Taskbar Activation (Shell_SecondaryTrayWnd)', () => {
@@ -210,7 +210,7 @@ module.exports = function registerTier2(harness) {
   harness.describe('Tier 2: Feature 6 — Compact Preferences Island Page', () => {
     harness.test('TEST-T2-F6-01: Viewport Height Constraint: Zero Excessive Scroll', () => {
       const prefsCss = fs.readFileSync(path.join(ROOT_DIR, 'prefs', 'prefs.css'), 'utf8');
-      harness.assertMatch(prefsCss, /\.size-card-box/, 'Compact size card boxes must be styled');
+      harness.assertMatch(prefsCss, /\.size-card-box|\.seg-choice|\.tool-pin-card/, 'Compact size/tool cards must be styled');
     });
 
     harness.test('TEST-T2-F6-02: Minimum Active Tab Guard Validation', () => {
@@ -220,12 +220,12 @@ module.exports = function registerTier2(harness) {
 
     harness.test('TEST-T2-F6-03: RTL / LTR Directional Layout Consistency', () => {
       const prefsCss = fs.readFileSync(path.join(ROOT_DIR, 'prefs', 'prefs.css'), 'utf8');
-      harness.assertMatch(prefsCss, /grid-template-columns:\s*repeat\(3,\s*1fr\)/, '3-column grid layout must be preserved');
+      harness.assertMatch(prefsCss, /grid-template-columns:\s*repeat\(3,\s*1fr\)|grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/, 'Multi-column grid layout must be preserved');
     });
 
     harness.test('TEST-T2-F6-04: Long Text Localization in Compact Tiles', () => {
       const prefsCss = fs.readFileSync(path.join(ROOT_DIR, 'prefs', 'prefs.css'), 'utf8');
-      harness.assertMatch(prefsCss, /\.size-card/, 'size cards must be defined');
+      harness.assertMatch(prefsCss, /\.size-card|\.seg-opt|\.tool-pin-card/, 'Compact choice tiles must be defined');
     });
 
     harness.test('TEST-T2-F6-05: Rapid Style & Size Churn IPC Synchronization', () => {
@@ -249,7 +249,7 @@ module.exports = function registerTier2(harness) {
 
     harness.test('TEST-T2-F7-02: Unrecognized Windows Keyboard Layout ID', () => {
       const kbdJs = fs.readFileSync(path.join(ROOT_DIR, 'views', 'keyboard.js'), 'utf8');
-      harness.assertMatch(kbdJs, /LANGS\[m\.kl\s*&\s*0x3ff\]\s*\|\|\s*\[`0x\$\{m\.kl\.toString\(16\)\}`,\s*['"]⌨['"]\]/, 'Fallback for unknown layout id must display hex and keyboard icon');
+      harness.assertMatch(kbdJs, /LANGS\[m\.kl\s*&\s*0x3ff\]\s*\|\|\s*\[`0x\$\{m\.kl\.toString\(16\)\}`,\s*['"](?:⌨|KB)['"]\]/, 'Fallback for unknown layout id must display hex and keyboard icon');
     });
 
     harness.test('TEST-T2-F7-03: Longest Language Name Boundary in Compact Toast', () => {
@@ -366,7 +366,7 @@ module.exports = function registerTier2(harness) {
 
     harness.test('F10-T2-05: AppX Package Manifest Version and Identity Parity', () => {
       const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
-      harness.assertEqual(pkgJson.version, '2.1.3', 'package.json version must be 2.1.3');
+      harness.assertEqual(pkgJson.version, '3.0.0', 'package.json version must be 3.0.0');
       harness.assert(pkgJson.build && pkgJson.build.appx, 'package.json must contain build.appx config');
       harness.assertMatch(pkgJson.scripts['dist:store'], /electron-builder/, 'dist:store script must invoke electron-builder');
     });

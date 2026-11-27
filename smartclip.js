@@ -62,7 +62,13 @@ const fmtNum = (v) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(8)));
 function classify(text) {
   const t = text.trim();
   if (!t || t.length > 4000) return null;
-  if (/^https?:\/\/[^\s]+$/i.test(t) && t.length <= 2000) return { type: 'url', url: t, host: new URL(t).hostname.replace(/^www\./, '') };
+  if (/^https?:\/\/[^\s]+$/i.test(t) && t.length <= 2000) {
+    try {
+      return { type: 'url', url: t, host: new URL(t).hostname.replace(/^www\./, '') };
+    } catch {
+      return null;
+    }
+  }
   if (/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(t) || /^(rgb|rgba|hsl|hsla)\([\d\s.,%/deg]+\)$/i.test(t)) return { type: 'color', color: t };
   // arithmetic: digits with at least one operator between them — but not dates (12-10-2026,
   // 29/10/2026) or dashed phone numbers (010-1234-5678)

@@ -55,6 +55,17 @@ function scanOnce() {
     const ps = spawn(scriptPath(path.join('helper', 'nova-helper.exe')), ['apps'], { windowsHide: true });
     let out = '';
     let errOut = '';
+    let settled = false;
+    const finish = (ok) => {
+      if (!settled) {
+        settled = true;
+        resolve(ok);
+      }
+    };
+    ps.on('error', (err) => {
+      console.error(`[apps] spawn failed: ${err.message}`);
+      finish(false);
+    });
     ps.stdout.setEncoding('utf8');
     ps.stderr.setEncoding('utf8');
     ps.stdout.on('data', (d) => (out += d));
@@ -66,10 +77,10 @@ function scanOnce() {
         if (!items.length) throw new Error('empty list');
         catalog = items.sort((a, b) => a.name.localeCompare(b.name));
         settings.save('apps-cache.json', catalog);
-        resolve(true);
+        finish(true);
       } catch (err) {
         console.error(`[apps] scan failed (exit ${code}): ${err.message}`, errOut.trim().slice(0, 300));
-        resolve(false);
+        finish(false);
       }
     });
   });
@@ -77,9 +88,10 @@ function scanOnce() {
 
 async function scan() {
   for (let i = 0; i < 3; i++) {
-    if (await scanOnce()) return;
+    if (await scanOnce()) return true;
     await new Promise((r) => setTimeout(r, 3000));
   }
+  return false;
 }
 
 function pickDefaults() {
@@ -176,7 +188,8 @@ function launch(id) {
 async function init(changed) {
   onChange = changed;
   if (catalog.length && pinned) onChange();
-  await scan();
+  const scanOk = await scan();
+  if (!scanOk && !catalog.length) return;
   if (!pinned) pinned = pickDefaults();
   pinned = pinned.filter((id) => catalog.some((a) => a.id === id));
   persist();

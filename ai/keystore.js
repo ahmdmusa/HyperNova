@@ -21,6 +21,7 @@ function getBackupPath() {
 function writeAtomic(filePath, data) {
   const tmpPath = filePath + '.tmp.' + Date.now();
   try {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(tmpPath, data, 'utf8');
     // If original exists, make a backup first
     if (fs.existsSync(filePath)) {
@@ -53,7 +54,7 @@ function readConfigFile() {
     }
     return {
       provider: 'gemini',
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.5-flash',
       customEndpoint: '',
       encryptedKey: null,
       updatedAt: 0,
@@ -73,12 +74,23 @@ function readConfigFile() {
     }
     return {
       provider: 'gemini',
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.5-flash',
       customEndpoint: '',
       encryptedKey: null,
       updatedAt: 0,
     };
   }
+}
+
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEPRECATED_GEMINI_RE = /^(gemini-1\.(?:0|5)-(?:flash|pro)|gemini-pro(?:-vision)?)(?:-[0-9a-z]+)*$/i;
+
+function normalizeModel(provider, model) {
+  const m = typeof model === 'string' ? model.trim() : '';
+  if ((provider || 'gemini') === 'gemini') {
+    if (!m || DEPRECATED_GEMINI_RE.test(m)) return DEFAULT_GEMINI_MODEL;
+  }
+  return m || DEFAULT_GEMINI_MODEL;
 }
 
 /**
@@ -93,10 +105,11 @@ function getPublicConfig() {
 
   const hasEncryptedKey = !!(cfg.encryptedKey && cfg.encryptedKey.length > 0);
   const hasKey = hasEncryptedKey || !!(inMemoryKey && inMemoryKey.length > 0);
+  const provider = cfg.provider || 'gemini';
 
   return {
-    provider: cfg.provider || 'gemini',
-    model: cfg.model || (cfg.provider === 'openai' ? 'gpt-4o-mini' : (cfg.provider === 'ollama' ? 'llama3.2' : 'gemini-1.5-flash')),
+    provider,
+    model: normalizeModel(provider, cfg.model),
     customEndpoint: cfg.customEndpoint || '',
     hasKey,
     isEncrypted: hasEncryptedKey,
@@ -143,6 +156,7 @@ function saveConfig({ provider, model, customEndpoint, key }) {
 
   if (typeof provider === 'string' && provider.trim()) cfg.provider = provider.trim();
   if (typeof model === 'string' && model.trim()) cfg.model = model.trim();
+  cfg.model = normalizeModel(cfg.provider, cfg.model);
   if (typeof customEndpoint === 'string') cfg.customEndpoint = customEndpoint.trim();
 
   // If a new key string was supplied:

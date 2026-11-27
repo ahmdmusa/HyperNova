@@ -143,6 +143,100 @@
       } catch {}
     }
 
+    // Soft harp arpeggio: 4 ascending gentle tones
+    playHarp(volume = 0.16) {
+      try {
+        if (typeof feat === 'function' && (feat('audioHaptics') === false || feat('notifSound') === false)) return;
+        this.init();
+        if (!this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        const baseT = this.ctx.currentTime;
+        notes.forEach((freq, idx) => {
+          const t = baseT + idx * 0.045;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(volume * 0.75, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.9);
+        });
+      } catch {}
+    }
+
+    // Zen Tibetan bell: deep peaceful resonant chime
+    playZenBell(volume = 0.18) {
+      try {
+        if (typeof feat === 'function' && (feat('audioHaptics') === false || feat('notifSound') === false)) return;
+        this.init();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const partials = [
+          { freq: 440.0, gainMul: 1.0, decay: 1.8 },
+          { freq: 884.0, gainMul: 0.35, decay: 1.4 },
+          { freq: 1324.0, gainMul: 0.18, decay: 0.9 }
+        ];
+        partials.forEach(({ freq, gainMul, decay }) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(volume * gainMul, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + decay + 0.05);
+        });
+      } catch {}
+    }
+
+    // Subtle whisper pop: unobtrusive short click
+    playSubtle(volume = 0.15) {
+      try {
+        if (typeof feat === 'function' && (feat('audioHaptics') === false || feat('notifSound') === false)) return;
+        this.init();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420, t);
+        osc.frequency.exponentialRampToValueAtTime(260, t + 0.08);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(volume, t + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.13);
+      } catch {}
+    }
+
+    // Unified notification dispatcher honoring user-selected sound tone
+    playNotificationSound(tone = 'chime', volume = 0.18) {
+      switch (tone) {
+        case 'crystal':
+          return this.playCrystalChime(volume);
+        case 'drop':
+          return this.playWaterDrop(volume * 1.2);
+        case 'harp':
+          return this.playHarp(volume);
+        case 'subtle':
+          return this.playSubtle(volume);
+        case 'bell':
+          return this.playZenBell(volume);
+        case 'chime':
+        default:
+          return this.playGentleChime(volume);
+      }
+    }
+
     // Intelligent Audio Ducking: smoothly lowers external/internal media gain
     duckMedia(targetVolume = 0.1, rampMs = 400) {
       try {

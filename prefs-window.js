@@ -61,11 +61,11 @@ function open() {
     console.error('[prefs-preload-error]', p, err);
   });
 
-  win.webContents.on('console-message', (e, level, message, line, source) => {
-    const lv = typeof e.level === 'string' ? e.level : level;
-    const msg = e.message ?? message;
-    const src = e.sourceId ?? source;
-    const ln = e.lineNumber ?? line;
+  win.webContents.on('console-message', (e) => {
+    const lv = e?.level;
+    const msg = e?.message || '';
+    const src = e?.sourceId || '';
+    const ln = e?.lineNumber ?? 0;
     if (lv === 'warning' || lv === 'error' || lv >= 2) {
       console.error('[prefs]', msg, src ? `(${path.basename(src)}:${ln})` : '');
     }

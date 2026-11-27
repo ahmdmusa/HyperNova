@@ -114,7 +114,7 @@ module.exports = function registerTier1(harness) {
 
     harness.test('TC-T1-F3-03: Notification Banner Plays Gentle Chime when notifSound: true', () => {
       const rendererJs = fs.readFileSync(path.join(ROOT_DIR, 'renderer.js'), 'utf8');
-      harness.assertMatch(rendererJs, /if\s*\(feat\(['"]notifSound['"]\)\)\s*\{[\s\S]*?playGentleChime/, 'Banner display must invoke playGentleChime when notifSound is true');
+      harness.assertMatch(rendererJs, /if\s*\(feat\(['"]notifSound['"]\)[^\n{]*\)\s*\{[\s\S]*?playGentleChime/, 'Banner display must invoke playGentleChime when notifSound is true');
     });
 
     harness.test('TC-T1-F3-04: Notification Banner Completely Mutes when notifSound: false', () => {
@@ -254,8 +254,8 @@ module.exports = function registerTier1(harness) {
 
     harness.test('TEST-T1-F6-02: Island Style Compact Grid Tiles Selection', () => {
       const prefsCss = fs.readFileSync(path.join(ROOT_DIR, 'prefs', 'prefs.css'), 'utf8');
-      harness.assertMatch(prefsCss, /\.size-card/, 'size-card selector must exist in prefs.css');
-      harness.assertMatch(prefsCss, /\.island-size-grid/, 'island-size-grid must be styled in prefs.css');
+      harness.assertMatch(prefsCss, /\.size-card|\.seg-choice|\.seg-opt/, 'Segmented style/size selector must exist in prefs.css');
+      harness.assertMatch(prefsCss, /\.island-size-grid|\.tools-pin-grid/, 'Compact tools/size grid must be styled in prefs.css');
     });
 
     harness.test('TEST-T1-F6-03: Island Size Compact Grid Tiles Selection', () => {
@@ -404,14 +404,16 @@ module.exports = function registerTier1(harness) {
     });
 
     harness.test('F10-T1-03: NSIS Installer Existence and Size Floor (>100 MB)', () => {
-      const installerPath = 'C:\\Users\\ahmed\\Desktop\\HyperNova-Setup-2.1.3.exe';
+      const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
+      const installerPath = `C:\\Users\\ahmed\\Desktop\\HyperNova-Setup-${pkg.version}.exe`;
       harness.assert(fs.existsSync(installerPath), 'Desktop installer must exist');
       const stat = fs.statSync(installerPath);
       harness.assert(stat.size > 100 * 1024 * 1024, `Installer size (${stat.size}) must exceed 100MB`);
     });
 
     harness.test('F10-T1-04: Windows Store AppX Package Existence and Size Floor (>120 MB)', () => {
-      const appxPath = 'C:\\Users\\ahmed\\Desktop\\HyperNova-Store-2.1.3.appx';
+      const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
+      const appxPath = `C:\\Users\\ahmed\\Desktop\\HyperNova-Store-${pkg.version}.appx`;
       harness.assert(fs.existsSync(appxPath), 'Desktop AppX package must exist');
       const stat = fs.statSync(appxPath);
       harness.assert(stat.size > 120 * 1024 * 1024, `AppX size (${stat.size}) must exceed 120MB`);

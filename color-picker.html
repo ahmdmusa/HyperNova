@@ -1,0 +1,145 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>HyperNova Color Picker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #000; cursor: crosshair;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    #screen-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; display: block;
+    }
+    #hint {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      padding: 7px 16px; border-radius: 999px;
+      background: rgba(12, 14, 20, 0.86); color: #f4f4f5;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      font-size: 12px; font-weight: 600; pointer-events: none;
+      backdrop-filter: blur(12px);
+      white-space: nowrap;
+    }
+    #loupe {
+      position: fixed; left: -300px; top: -300px;
+      width: 116px; height: 116px; border-radius: 50%;
+      border: 2.5px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+      overflow: hidden; pointer-events: none; background: #111;
+    }
+    #loupe-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+    #badge {
+      position: fixed; left: -300px; top: -300px;
+      display: flex; align-items: center; gap: 7px;
+      padding: 5px 10px; border-radius: 10px;
+      background: rgba(12, 14, 20, 0.92); color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+      font-size: 12px; font-weight: 700; pointer-events: none;
+      font-family: Consolas, monospace;
+      white-space: nowrap;
+    }
+    #swatch {
+      width: 14px; height: 14px; border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      flex: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="screen-canvas"></canvas>
+  <div id="hint">Click anywhere to pick color · Esc to cancel</div>
+  <div id="loupe"><canvas id="loupe-canvas" width="110" height="110"></canvas></div>
+  <div id="badge"><i id="swatch"></i><span id="hex-label">#000000</span></div>
+
+  <script>
+    const canvas = document.getElementById('screen-canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const loupe = document.getElementById('loupe');
+    const loupeCanvas = document.getElementById('loupe-canvas');
+    const lctx = loupeCanvas.getContext('2d');
+    const badge = document.getElementById('badge');
+    const swatch = document.getElementById('swatch');
+    const hexLabel = document.getElementById('hex-label');
+    const hint = document.getElementById('hint');
+    let ready = false;
+
+    const toHex = (r, g, b) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+    function sampleAt(clientX, clientY) {
+      if (!ready || canvas.width <= 0 || canvas.height <= 0) return null;
+      const sx = Math.min(Math.max(Math.round((clientX / window.innerWidth) * (canvas.width - 1)), 0), canvas.width - 1);
+      const sy = Math.min(Math.max(Math.round((clientY / window.innerHeight) * (canvas.height - 1)), 0), canvas.height - 1);
+      const data = ctx.getImageData(sx, sy, 1, 1).data;
+      return { sx, sy, r: data[0], g: data[1], b: data[2], hex: toHex(data[0], data[1], data[2]) };
+    }
+
+    function updateHUD(clientX, clientY) {
+      const s = sampleAt(clientX, clientY);
+      if (!s) return;
+      swatch.style.background = s.hex;
+      hexLabel.textContent = s.hex;
+
+      // Draw 11x11 pixels zoomed 10x into 110x110 loupe
+      lctx.imageSmoothingEnabled = false;
+      lctx.fillStyle = '#000';
+      lctx.fillRect(0, 0, 110, 110);
+      lctx.drawImage(canvas, Math.max(0, s.sx - 5), Math.max(0, s.sy - 5), 11, 11, 0, 0, 110, 110);
+      // Grid hairlines + center target pixel box
+      lctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      lctx.lineWidth = 1;
+      for (let i = 10; i < 110; i += 10) {
+        lctx.beginPath(); lctx.moveTo(i, 0); lctx.lineTo(i, 110); lctx.stroke();
+        lctx.beginPath(); lctx.moveTo(0, i); lctx.lineTo(110, i); lctx.stroke();
+      }
+      lctx.strokeStyle = '#ffffff';
+      lctx.lineWidth = 2;
+      lctx.strokeRect(50, 50, 10, 10);
+
+      const pad = 20;
+      const lx = (clientX + 140 > window.innerWidth) ? clientX - 134 : clientX + pad;
+      const ly = (clientY + 150 > window.innerHeight) ? clientY - 134 : clientY + pad;
+      loupe.style.left = `${Math.max(8, lx)}px`;
+      loupe.style.top = `${Math.max(8, ly)}px`;
+      badge.style.left = `${Math.max(8, lx)}px`;
+      badge.style.top = `${Math.min(window.innerHeight - 36, Math.max(8, ly + 122))}px`;
+    }
+
+    window.pickerBridge.onInit((data) => {
+      if (data?.lang === 'ar') {
+        hint.textContent = 'اضغط في أي مكان لاختيار اللون · Esc للإلغاء';
+      }
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = img.naturalWidth || window.innerWidth;
+        canvas.height = img.naturalHeight || window.innerHeight;
+        ctx.drawImage(img, 0, 0);
+        ready = true;
+        updateHUD(window.innerWidth / 2, window.innerHeight / 2);
+      };
+      img.src = data.dataUrl;
+    });
+
+    window.addEventListener('mousemove', (e) => updateHUD(e.clientX, e.clientY));
+    window.addEventListener('mousedown', (e) => {
+      if (e.button === 2) {
+        window.pickerBridge.cancel();
+        return;
+      }
+      if (e.button !== 0 || !ready) return;
+      const s = sampleAt(e.clientX, e.clientY);
+      if (s) window.pickerBridge.pick({ hex: s.hex, rgb: `rgb(${s.r}, ${s.g}, ${s.b})` });
+    });
+    window.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      window.pickerBridge.cancel();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') window.pickerBridge.cancel();
+    });
+  </script>
+</body>
+</html>

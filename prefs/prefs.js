@@ -31,13 +31,15 @@ const I18N = {
     about_btn_instapay: 'Buy Me a Coffee (InstaPay)',
     about_feedback_title: 'الاقتراحات والأعطال والدعم الفني',
     fb_type_lbl: 'نوع الرسالة',
-    fb_opt_suggestion: '💡 مقترح وتطوير',
-    fb_opt_bug: '🐛 تبليغ عن عطل (Bug)',
-    fb_opt_complaint: '⚠️ شكوى أو مشكلة',
-    fb_opt_praise: '❤️ رسالة شكر وتقدير',
+    fb_opt_suggestion: 'مقترح وتطوير',
+    fb_opt_bug: 'تبليغ عن عطل (Bug)',
+    fb_opt_complaint: 'شكوى أو مشكلة',
+    fb_opt_praise: 'رسالة شكر وتقدير',
     fb_msg_ph: 'اكتب مقترحك، أو تفاصيل العطل، أو شكواك أو كلمة شكر...',
     fb_send_btn: 'إرسال عبر البريد الإلكتروني',
-    btn_preview_adhan: '🔊 معاينة',
+    fb_show_email_btn: 'إظهار البريد المباشر',
+    fb_hide_email_btn: 'إخفاء البريد',
+    btn_preview_adhan: 'معاينة',
     about_spec_publisher: 'الناشر والمطور',
     about_spec_publisher_sub: 'Ahmed Musa · github.com/ahmdmusa',
     about_spec_license: 'الترخيص البرمجي',
@@ -46,20 +48,39 @@ const I18N = {
     about_spec_arch_sub: 'Electron · Native C# Helper · Web Audio API · EveryAyah & MP3Quran',
     about_spec_arch_val: 'Windows Desktop',
     nav_island: 'الجزيرة',
-    island_style_title: 'نمط العرض والسكون (Island Style)',
+    island_appearance_group: 'المظهر والحجم',
+    island_style_title: 'نمط الجزيرة عند السكون',
+    island_style_sub: 'الشكل المصغّر أعلى الشاشة أو شريط المهام',
+    style_pill_short: 'كبسولة',
+    style_line_short: 'خط رفيع',
+    style_notch_short: 'نوتش',
     style_pill: 'كبسولة عائمة (Pill)',
     style_pill_desc: 'النمط الكلاسيكي البيضاوي العائم أعلى الشاشة',
     style_line: 'شريط خط رفيع (Inline)',
     style_line_desc: 'خط ليزري مدمج أعلى الشاشة يفتح بسلاسة عند التمرير',
     style_notch: 'نوتش علوي (Notch)',
     style_notch_desc: 'ملتصق بالحافة العلوية كلياً مثل شاشات ماك بوك',
-    island_size_title: 'حجم الجزيرة التفاعلية',
+    island_size_title: 'حجم التوسيع',
+    island_size_sub: 'حجم البطاقة التفاعلية عند فتح الأدوات',
+    size_s_short: 'صغير S',
+    size_m_short: 'متوسط M',
+    size_l_short: 'كبير L',
     size_s: 'صغير (Compact)',
     size_s_desc: 'خفيف ومضغوط للمساحات الصغيرة',
     size_m: 'متوسط (افتراضي)',
     size_m_desc: 'التجربة المتوازنة المثالية لسطح المكتب',
     size_l: 'كبير (Expanded)',
     size_l_desc: 'مساحة واسعة بعمودين وقوائم كاملة',
+    topbar_overlay_lbl: 'تثبيت فوق شريط المهام العلوي',
+    topbar_overlay_sub: 'يبقي الجزيرة وتنبيهاتها وقوائمها فوق شريط مهام ويندوز دائماً',
+    hide_extra_tabs_lbl: 'طي الأدوات غير المثبّتة داخل «...» (اختياري)',
+    hide_extra_tabs_sub: 'الافتراضي (إيقاف): تظهر جميع الأدوات المفعّلة مباشرة في الشريط بدون «...»',
+    hide_secondary_ctl_lbl: 'طي أزرار المشغّل الإضافية داخل «...» (اختياري)',
+    hide_secondary_ctl_sub: 'الافتراضي (إيقاف): تظهر أزرار التكرار والبث والسرعة مباشرة في المشغّل',
+    tools_pin_hint: 'اختر الأدوات المفعّلة وثبّت ما تريد ظهوره مباشرة في الشريط',
+    pin_label: 'تثبيت',
+    pinned_label: 'مثبّت',
+    pinned_inline_label: 'ظاهر',
     nav_companion: 'الرفيق الذكي',
     nav_faith: 'الصلاة والأذكار',
     nav_alerts: 'التنبيهات والخصوصية',
@@ -133,7 +154,7 @@ const I18N = {
 
     // Companion Page
     companion_title: 'الرفيق الذكي',
-    nova_studio_title: '🎭 استوديو المشاعر والأزياء التفاعلي',
+    nova_studio_title: 'استوديو المشاعر والأزياء التفاعلي',
     nova_studio_sub: 'اختر أي حالة من الحالات الـ 16 أو الأزياء الأربعة لمعاينتها والتفاعل معها حياً على الروبوت نوفا:',
     nova_st_idle: '1. هدوء',
     nova_st_thinking: '2. تفكير',
@@ -153,6 +174,18 @@ const I18N = {
     nova_st_deep_sleep: '16. نوم عميق',
     audio_sway: 'التمايل مع الصوت والقرآن الكريم',
     smart_props: 'الأزياء والإكسسوارات التلقائية (الصلاة، التركيز، المطر)',
+    tr_default_lbl: 'اللغة الافتراضية للترجمة الفورية (Auto Target)',
+    tr_default_sub: 'تُستخدم عند اختيار Auto في مترجم الجزيرة مع تحويل تلقائي ذكي بين العربي والإنجليزي',
+    nova_auto_group: 'سيناريوهات نوفا التلقائية أثناء العمل · Autonomous Companion',
+    nova_autoplay_lbl: 'حركات وسيناريوهات مسلية تلقائية أثناء العمل',
+    nova_autoplay_sub: 'يقوم نوفا بحركات خفيفة ومسلية من وقت لآخر أثناء عملك (تتوقف تلقائياً وقت التركيز والاجتماعات)',
+    nova_play_every_lbl: 'تكرار السيناريو التلقائي كل',
+    nova_play_eyes_lbl: 'تعبيرات العيون العفوية',
+    nova_play_eyes_sub: 'غمزة تشجيع، نظرات فضولية، وتنفس هادئ داخل الكبسولة',
+    nova_play_props_lbl: 'استراحات القهوة والاحتفالات الخفيفة',
+    nova_play_props_sub: 'احتساء كوب قهوة دافئ أو شرارات بهجة لطيفة من وقت لآخر',
+    nova_play_bubbles_lbl: 'رسائل وهمسات قصيرة مع الحركة',
+    nova_play_bubbles_sub: 'إظهار تذكير لطيف أو همسة قصيرة (أغلقها لو أردت حركات صامتة تماماً بدون أي نصوص)',
     nova_title: 'الروبوت المساعد نوفا',
     nova_eyes: 'تعبيرات الأعين التفاعلية',
     nova_prayer: 'التفاعل عند دخول وقت الصلاة',
@@ -160,8 +193,8 @@ const I18N = {
     nova_celebrate: 'الاحتفال التفاعلي بإنجاز المهام',
     audio_haptics: 'النقرات الصوتية الفيزيائية',
     audio_haptics_sub: 'أصوات خشبية وكريستالية طبيعية فائقة الهدوء (Web Audio)',
-    liquid_glass: 'الزجاج السائل وانكسار الضوء',
-    liquid_glass_sub: 'انكسار ضوئي وتوهج مائي تفاعلي يتبع حركة الفأرة (Liquid Glass)',
+    liquid_glass: 'هالة الضوء التفاعلية مع الماوس',
+    liquid_glass_sub: 'إضاءة زجاجية دائرية تتبع حركة المؤشر (يمكن إطفاؤها من هنا في أي وقت)',
     moments_title: 'اللحظات الذكية والتنبيهات',
     morning_brief: 'الموجز الصباحي الذكي',
     welcome_back: 'تحية العودة عند فتح الجهاز',
@@ -219,11 +252,35 @@ const I18N = {
     island_notifs_sub: 'عرض رسائل التطبيقات ولقطة الشاشة والتنبيهات في شريط الجزيرة مباشرة',
     replace_win_notifs_lbl: 'إلغاء بانر إشعارات ويندوز الأصلي (الجزيرة فقط)',
     replace_win_notifs_sub: 'إخفاء نوافذ الإشعارات المنبثقة لنظام ويندوز حتى تتولاها الجزيرة وحدها دون تكرار',
+    notif_silent_lbl: 'إشعارات تفاعلية صامتة (بدون صوت نهائياً)',
+    notif_silent_sub: 'إبقاء إشعارات الجزيرة التفاعلية مع كتم أصوات الإشعارات من الجزيرة وويندوز لتقليل الإزعاج',
     notif_sound_lbl: 'نغمة إشعار لطيفة (Gentle Chime)',
     notif_sound_sub: 'تشغيل نغمة مريحة وخافتة عند ظهور إشعار جديد في الجزيرة',
+    notif_tone_lbl: 'اختيار نغمة الإشعار',
+    notif_tone_sub: 'اختر النغمة الهادئة المفضلة عند وصول إشعار جديد',
+    btn_preview_tone: 'معاينة',
+    tone_chime: 'رنين هادئ (Chime)',
+    tone_crystal: 'بلّور ناعم (Crystal)',
+    tone_harp: 'وتر لطيف (Harp)',
+    tone_drop: 'قطرة ماء (Water Drop)',
+    tone_bell: 'جرس ناعم (Soft Bell)',
+    tone_subtle: 'نبضة خفيفة (Subtle Pulse)',
     notif_duration_lbl: 'مدة بقاء الإشعار تلقائياً',
     notif_duration_sub: 'الوقت بالثواني قبل اختفاء شريط الإشعار والعودة للوضع السابق',
     btn_test_notif: 'تجربة إشعار الجزيرة التفاعلي',
+    notif_hist_group: 'سجل الإشعارات والتفريغ التلقائي',
+    notif_autoclear_lbl: 'مسح الإشعارات تلقائياً كل',
+    notif_autoclear_sub: 'تفريغ قائمة الإشعارات داخل الجزيرة تلقائياً بعد المدة المحددة',
+    autoclear_off: 'مغلق',
+    autoclear_1h: '١ س',
+    autoclear_2h: '٢ س',
+    autoclear_4h: '٤ س',
+    autoclear_12h: '١٢ س',
+    autoclear_24h: '٢٤ س',
+    notif_hist_file_lbl: 'ملف سجل الإشعارات',
+    notif_hist_file_sub: 'يتم حفظ جميع الإشعارات الواردة في ملف نصي محلي يمكنك فتحه في أي وقت',
+    btn_open_notif_file: 'فتح الملف',
+    btn_clear_notif_file: 'مسح السجل',
     alerts_group: 'تنبيهات النظام والشاشة',
     alert_volume: 'إشعار تغيير مستوى الصوت',
     alert_brightness: 'إشعار تغيير مستوى السطوع',
@@ -249,6 +306,12 @@ const I18N = {
     downloads_title: 'تنزيلات IDM نوفا',
     downloads_toggle: 'مراقبة التنزيلات',
     dl_alerts: 'إشعار انتهاء التنزيل مع زر الفتح',
+    recordings_group: 'تسجيلات الاجتماعات والصوت',
+    recordings_dir_lbl: 'مجلد حفظ التسجيلات الصوتية',
+    btn_change_dir: 'تغيير المجلد',
+    btn_open_dir: 'فتح المجلد',
+    meeting_rec_prompt_lbl: 'اقتراح التسجيل تلقائياً عند بدء اجتماع',
+    meeting_rec_prompt_sub: 'إظهار إشعار ذكي في الجزيرة يقترح بدء التسجيل فور اكتشاف مايكروفون الاجتماع',
     troubleshooting_title: 'التشخيص والدعم الفني',
     system_helper: 'المساعد البرمجي للنظام (HyperHelper)',
     error_log: 'سجل الأخطاء والتشخيص',
@@ -278,7 +341,7 @@ const I18N = {
     shield_mode_black: 'حظر المشتتات (Blacklist)',
     shield_mode_white: 'سماح العمل فقط (Whitelist)',
     shield_add_btn: '+ إضافة للقائمة',
-    shield_pick_btn: '⚡ التقاط من النشطة',
+    shield_pick_btn: 'التقاط من النشطة',
     shield_running_title: 'التطبيقات المفتوحة حالياً',
     shield_chips_title: 'التطبيقات والمواقع المندرجة تحت الحماية',
     shield_chips_subtitle: 'انقر على (×) لإزالة أي عنصر من القائمة فوراً',
@@ -288,13 +351,13 @@ const I18N = {
     ai_group: 'محرك تفكيك المهام بالذكاء الاصطناعي (AI Decomposition)',
     ai_status_lbl: 'حالة محرك الذكاء الاصطناعي',
     ai_status_sub: 'جاهز لتحليل المهام وتوليد الخطوات الذرية',
-    ai_status_ready: 'متصل وجاهز للعمل ✓',
+    ai_status_ready: 'متصل وجاهز للعمل',
     ai_key_lbl: 'مفتاح Google Gemini API',
-    ai_key_sub: 'لتفكيك المهام والأسايمنتات المعقدة لخطوات صغيرة جداً تناسب ADHD',
+    ai_key_sub: 'لتفكيك المهام والمشاريع الكبيرة لخطوات صغيرة جداً واضحة',
     ai_model_lbl: 'نموذج الذكاء الاصطناعي المفضل',
     ai_model_sub: 'اختر سرعة الاستجابة أو عمق التحليل للمشاريع المعقدة',
-    ai_micro_lbl: 'تفكيك فائق الصغر لخطوات ADHD',
-    ai_micro_sub: 'تقسيم المهام لخطوات فائقة البساطة (2-5 دقائق) لمنع التسويف والشلل الذهني',
+    ai_micro_lbl: 'تفكيك المهام لخطوات مصغّرة',
+    ai_micro_sub: 'تقسيم المهام لخطوات بسيطة (2-5 دقائق) لتسهيل البدء بدون تشتت',
     shortcuts_group: 'اختصارات لوحة المفاتيح والتركيز',
     sc_spotlight: 'البحث السريع عن التطبيقات والأدوات (Spotlight)',
     sc_island: 'فتح / إغلاق الجزيرة',
@@ -328,13 +391,15 @@ const I18N = {
     about_btn_instapay: 'Buy Me a Coffee (InstaPay)',
     about_feedback_title: 'Suggestions, Bugs & Support',
     fb_type_lbl: 'Category',
-    fb_opt_suggestion: '💡 Suggestion / Idea',
-    fb_opt_bug: '🐛 Bug Report',
-    fb_opt_complaint: '⚠️ Complaint / Issue',
-    fb_opt_praise: '❤️ Thank You / Praise',
+    fb_opt_suggestion: 'Suggestion / Idea',
+    fb_opt_bug: 'Bug Report',
+    fb_opt_complaint: 'Complaint / Issue',
+    fb_opt_praise: 'Thank You / Praise',
     fb_msg_ph: 'Write your suggestion, bug details, complaint, or thank-you note...',
     fb_send_btn: 'Send via Email App',
-    btn_preview_adhan: '🔊 Preview',
+    fb_show_email_btn: 'Show Email',
+    fb_hide_email_btn: 'Hide Email',
+    btn_preview_adhan: 'Preview',
     about_spec_publisher: 'Publisher & Author',
     about_spec_publisher_sub: 'Ahmed Musa · github.com/ahmdmusa',
     about_spec_license: 'Open Source License',
@@ -343,20 +408,39 @@ const I18N = {
     about_spec_arch_sub: 'Electron · Native C# Helper · Web Audio API · EveryAyah & MP3Quran',
     about_spec_arch_val: 'Windows Desktop',
     nav_island: 'Island',
-    island_style_title: 'Idle Display Style',
+    island_appearance_group: 'Appearance & Size',
+    island_style_title: 'Idle Style',
+    island_style_sub: 'Compact pill style at top of screen or taskbar',
+    style_pill_short: 'Pill',
+    style_line_short: 'Line',
+    style_notch_short: 'Notch',
     style_pill: 'Floating Pill',
     style_pill_desc: 'Classic floating oval island at top of screen',
     style_line: 'Inline Bar (Line)',
     style_line_desc: 'Ultra-thin sleek line at top edge, springs open on hover',
     style_notch: 'Top Notch',
     style_notch_desc: 'Hangs flush from top display bezel like MacBook',
-    island_size_title: 'Dynamic Island Size',
+    island_size_title: 'Expanded Size',
+    island_size_sub: 'Interactive panel dimensions when opened',
+    size_s_short: 'Small S',
+    size_m_short: 'Medium M',
+    size_l_short: 'Large L',
     size_s: 'Compact (Small)',
     size_s_desc: 'Lightweight & minimal for compact setups',
     size_m: 'Balanced (Default)',
     size_m_desc: 'The perfect balanced desktop experience',
     size_l: 'Expanded (Large)',
     size_l_desc: 'Spacious dual-column layout with full details',
+    topbar_overlay_lbl: 'Keep above Top Taskbar',
+    topbar_overlay_sub: 'Keep island, toasts & popups anchored above Windows top taskbar',
+    hide_extra_tabs_lbl: 'Collapse unpinned tools into «...» (optional)',
+    hide_extra_tabs_sub: 'Off by default: all enabled tools stay directly visible without a «...» menu',
+    hide_secondary_ctl_lbl: 'Collapse extra player controls into «...» (optional)',
+    hide_secondary_ctl_sub: 'Off by default: Repeat, Live 24/7 & Speed buttons stay directly visible in player',
+    tools_pin_hint: 'Toggle enabled tools and pin which ones stay visible on the island bar',
+    pin_label: 'Pin',
+    pinned_label: 'Pinned',
+    pinned_inline_label: 'Inline',
     nav_companion: 'Companion',
     nav_faith: 'Prayer & Dhikr',
     nav_alerts: 'Alerts & Privacy',
@@ -430,7 +514,7 @@ const I18N = {
 
     // Companion Page
     companion_title: 'Companion',
-    nova_studio_title: '🎭 Interactive Companion Studio · Matrix 2.0 & Props',
+    nova_studio_title: 'Interactive Companion Studio · Matrix 2.0 & Props',
     nova_studio_sub: 'Pick any of the 16 live emotional states or 4 smart outfits to preview and interact directly on Nova:',
     nova_st_idle: '1. Idle',
     nova_st_thinking: '2. Thinking',
@@ -450,6 +534,18 @@ const I18N = {
     nova_st_deep_sleep: '16. Deep Sleep',
     audio_sway: 'Sway to audio & Quran recitation',
     smart_props: 'Automatic smart outfits (Prayer, Focus, Rain)',
+    tr_default_lbl: 'Default Instant Translation Language (Auto Target)',
+    tr_default_sub: 'Used when Auto is selected in the Island translator with smart EN ↔ AR pairing',
+    nova_auto_group: 'Autonomous Work Companion Scenarios',
+    nova_autoplay_lbl: 'Playful autonomous animations while working',
+    nova_autoplay_sub: 'Nova performs subtle, cheerful micro-scenarios periodically (auto-paused during Focus & Meetings)',
+    nova_play_every_lbl: 'Trigger autonomous scenario every',
+    nova_play_eyes_lbl: 'Spontaneous eye expressions',
+    nova_play_eyes_sub: 'Friendly wink, curious look-around, and calm breathing inside the pill',
+    nova_play_props_lbl: 'Coffee sips & mini celebrations',
+    nova_play_props_sub: 'Warm coffee mug moments or gentle sparkles from time to time',
+    nova_play_bubbles_lbl: 'Short companion whispers & tips',
+    nova_play_bubbles_sub: 'Show a brief friendly note or dhikr toast (turn off for 100% silent visual-only animations)',
     nova_title: 'Nova AI Robot',
     nova_eyes: 'Interactive robot eyes',
     nova_prayer: 'Prayer / Adhan reaction',
@@ -457,8 +553,8 @@ const I18N = {
     nova_celebrate: 'Task celebration',
     audio_haptics: 'Procedural Audio Haptics',
     audio_haptics_sub: 'Subtle organic wood taps and crystal chimes (Web Audio)',
-    liquid_glass: 'Liquid Glass Optics',
-    liquid_glass_sub: 'Dynamic optical refraction and cursor caustic sheen (Liquid Glass)',
+    liquid_glass: 'Cursor Light Halo (Liquid Glass)',
+    liquid_glass_sub: 'Subtle optical glow that follows your mouse cursor (turn off anytime)',
     moments_title: 'Smart Moments & Alerts',
     morning_brief: 'Morning brief',
     welcome_back: 'Welcome back',
@@ -516,11 +612,35 @@ const I18N = {
     island_notifs_sub: 'Show system & messaging alerts directly inside the floating Dynamic Island banner',
     replace_win_notifs_lbl: 'Hide native Windows toast popups (Island only)',
     replace_win_notifs_sub: 'Suppress Windows notification banners so only HyperNova displays them without duplicates',
+    notif_silent_lbl: 'Silent interactive notifications (no sound)',
+    notif_silent_sub: 'Keep interactive Island notification banners while muting all Island and Windows alert sounds',
     notif_sound_lbl: 'Gentle notification sound (Chime)',
     notif_sound_sub: 'Play a discreet, pleasant chime when an Island notification arrives',
+    notif_tone_lbl: 'Notification sound tone',
+    notif_tone_sub: 'Choose your preferred gentle tone for incoming Island notifications',
+    btn_preview_tone: 'Preview',
+    tone_chime: 'Gentle Chime (Default)',
+    tone_crystal: 'Soft Crystal',
+    tone_harp: 'Warm Harp',
+    tone_drop: 'Water Drop',
+    tone_bell: 'Soft Bell',
+    tone_subtle: 'Subtle Pulse',
     notif_duration_lbl: 'Auto-dismiss notification delay',
     notif_duration_sub: 'Number of seconds before the notification banner automatically closes',
     btn_test_notif: 'Preview Island Notification',
+    notif_hist_group: 'Notification History & Auto-Clear',
+    notif_autoclear_lbl: 'Auto-clear notifications',
+    notif_autoclear_sub: 'Automatically clear the island notifications list after the selected interval',
+    autoclear_off: 'Off',
+    autoclear_1h: '1h',
+    autoclear_2h: '2h',
+    autoclear_4h: '4h',
+    autoclear_12h: '12h',
+    autoclear_24h: '24h',
+    notif_hist_file_lbl: 'Notifications history file',
+    notif_hist_file_sub: 'Incoming notifications are saved to a local text file you can open anytime',
+    btn_open_notif_file: 'Open File',
+    btn_clear_notif_file: 'Clear File',
     alerts_group: 'System Alerts & HUD',
     alert_volume: 'Volume HUD notification',
     alert_brightness: 'Brightness HUD notification',
@@ -546,6 +666,12 @@ const I18N = {
     downloads_title: 'IDM Nova Downloads',
     downloads_toggle: 'Monitor downloads',
     dl_alerts: 'Download completion toast with open button',
+    recordings_group: 'Meeting & Voice Recordings',
+    recordings_dir_lbl: 'Voice recordings save folder',
+    btn_change_dir: 'Change Folder',
+    btn_open_dir: 'Open Folder',
+    meeting_rec_prompt_lbl: 'Suggest recording when a meeting starts',
+    meeting_rec_prompt_sub: 'Show a smart Island prompt offering to record whenever an active meeting mic is detected',
     troubleshooting_title: 'Diagnostics & Support',
     system_helper: 'System bridge helper (HyperHelper)',
     error_log: 'Diagnostic error log',
@@ -575,7 +701,7 @@ const I18N = {
     shield_mode_black: 'Block Distractions (Blacklist)',
     shield_mode_white: 'Work Tools Only (Whitelist)',
     shield_add_btn: '+ Add to List',
-    shield_pick_btn: '⚡ Pick Running App',
+    shield_pick_btn: 'Pick Running App',
     shield_running_title: 'Currently Running Apps',
     shield_chips_title: 'Protected Platforms & Apps',
     shield_chips_subtitle: 'Click (×) to remove any item from the list',
@@ -585,13 +711,13 @@ const I18N = {
     ai_group: 'AI Task Decomposition (Gemini)',
     ai_status_lbl: 'AI Engine Status',
     ai_status_sub: 'Ready to break complex tasks into atomic micro-steps',
-    ai_status_ready: 'Connected & Ready ✓',
+    ai_status_ready: 'Connected & Ready',
     ai_key_lbl: 'Google Gemini API Key',
-    ai_key_sub: 'Breaks complex assignments into atomic steps tailored for ADHD',
+    ai_key_sub: 'Breaks complex tasks down into small, actionable starter steps',
     ai_model_lbl: 'Preferred AI Model',
     ai_model_sub: 'Choose fast response or deep multi-step breakdown',
-    ai_micro_lbl: 'Micro-step ADHD Decomposition',
-    ai_micro_sub: 'Split assignments into 2-5m micro-steps to defeat procrastination',
+    ai_micro_lbl: 'Micro-step Task Breakdown',
+    ai_micro_sub: 'Split tasks into calm 2-5m starter steps to begin cleanly',
     shortcuts_group: 'Focus Keyboard Shortcuts',
     sc_spotlight: 'Quick App & Tools Spotlight Search',
     sc_island: 'Toggle Island',
@@ -755,6 +881,53 @@ $$('.stepper').forEach((st) => st.addEventListener('click', (e) => {
 $('#rm-preview')?.addEventListener('click', () => api.previewReminder());
 
 // ---- feature switches ----
+const TAB_FEATURE_KEY = {
+  media: 'tabMedia',
+  apps: 'tabApps',
+  shelf: 'tabShelf',
+  prayer: 'tabPrayer',
+  timer: 'tabTimer',
+  focus: 'tabFocus',
+  system: 'tabSystem',
+  notifs: 'tabNotifs',
+};
+
+function syncToolPinUI() {
+  const f = features || {};
+  const pinned = Array.isArray(f.pinnedTabs) ? f.pinnedTabs : ['media', 'apps', 'prayer', 'focus'];
+  const hideExtra = f.hideExtraTabs === true;
+  const t = I18N[currentLang] || I18N.ar;
+
+  $$('.tool-pin-card').forEach((card) => {
+    const tab = card.dataset.toolTab;
+    const featKey = TAB_FEATURE_KEY[tab];
+    const enabled = featKey ? (f[featKey] !== false) : true;
+    const isPinned = pinned.includes(tab);
+    card.classList.toggle('is-disabled', !enabled);
+    card.classList.toggle('is-pinned', enabled && (isPinned || !hideExtra));
+
+    const pinBtn = card.querySelector('.pin-btn');
+    if (pinBtn) {
+      pinBtn.disabled = !enabled;
+      pinBtn.classList.toggle('pinned', enabled && isPinned);
+      pinBtn.setAttribute('aria-pressed', isPinned ? 'true' : 'false');
+      const sp = pinBtn.querySelector('span');
+      if (sp) {
+        sp.textContent = (!hideExtra && enabled && !isPinned)
+          ? (t.pinned_inline_label || 'Inline')
+          : (isPinned ? (t.pinned_label || 'Pinned') : (t.pin_label || 'Pin'));
+      }
+    }
+  });
+}
+
+function syncNeedsVisibility() {
+  $$('[data-needs]').forEach((el) => {
+    const met = el.dataset.needs.split(' ').every((k) => (k.startsWith('!') ? !features[k.slice(1)] : !!features[k]));
+    el.classList.toggle('off', !met);
+  });
+}
+
 function showFeatures(f) {
   features = f || {};
   const currentIslandSize = features.islandSize || 'm';
@@ -769,6 +942,10 @@ function showFeatures(f) {
   $$('[data-topbar-slot]').forEach((b) => {
     b.classList.toggle('sel', b.dataset.topbarSlot === currentTopBarSlot);
   });
+  const clearHours = Number(features.notifAutoClearHours) || 0;
+  $$('[data-notif-autoclear]').forEach((b) => {
+    b.classList.toggle('sel', Number(b.dataset.notifAutoclear) === clearHours);
+  });
   $$('[data-feature]').forEach((el) => {
     if (el.tagName === 'SELECT') {
       if (features[el.dataset.feature]) el.value = features[el.dataset.feature];
@@ -776,11 +953,12 @@ function showFeatures(f) {
       el.checked = !!features[el.dataset.feature];
     }
   });
-  $$('[data-needs]').forEach((el) => el.classList.toggle('off', !el.dataset.needs.split(' ').every((k) => features[k])));
+  syncToolPinUI();
+  syncNeedsVisibility();
   showSteppers();
 
     applyPrefsTheme(features.islandTheme || 'dark');
-    if (features.glassOpacity && $('#pref-glass-slider')) {
+    if (typeof features.glassOpacity === 'number' && Number.isFinite(features.glassOpacity) && $('#pref-glass-slider')) {
       $('#pref-glass-slider').value = features.glassOpacity;
       if ($('#pref-glass-val')) $('#pref-glass-val').textContent = `${features.glassOpacity}%`;
     }
@@ -803,12 +981,16 @@ $$('[data-feature]').forEach((el) => el.addEventListener('change', () => {
   }
   if (el.hasAttribute('data-tab') && !el.checked && ![...$$('[data-tab]')].some((t) => t.checked)) {
     el.checked = true;
-    nope(el.closest('.chip'));
+    nope(el.closest('.tool-pin-card') || el.closest('.chip') || el);
     $('#tabs-warn').hidden = false;
     setTimeout(() => { $('#tabs-warn').hidden = true; }, 2600);
     return;
   }
-  api.setFeatures({ [key]: el.checked });
+  const val = el.tagName === 'SELECT' ? el.value : el.checked;
+  features[key] = val;
+  syncToolPinUI();
+  syncNeedsVisibility();
+  api.setFeatures({ [key]: val });
   saved('saved');
 }));
 
@@ -862,7 +1044,11 @@ function applyLanguage(lang) {
   $$('[data-i18n]').forEach((el) => {
     const key = el.dataset.i18n;
     if (t[key]) {
-      el.textContent = t[key];
+      if (key === 'shortcut_hint') {
+        el.innerHTML = t[key].replace('Ctrl+Alt+I', '<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd>');
+      } else {
+        el.textContent = t[key];
+      }
     }
   });
 
@@ -874,10 +1060,14 @@ function applyLanguage(lang) {
     }
   });
 
-  // Re-render steppers with localized unit strings
+  // Re-render steppers, pin badges, and BYOK AI settings card with localized strings
   showSteppers();
+  syncToolPinUI();
   if (typeof refreshCacheSizeDisplay === 'function') refreshCacheSizeDisplay();
   if (typeof updateFeedbackMailto === 'function') updateFeedbackMailto();
+  if (typeof updateRevealEmailBtn === 'function') updateRevealEmailBtn();
+  const aiMount = $('#ai-byok-settings-container');
+  if (aiMount && window.AISettings) window.AISettings.renderAISettings(aiMount);
 
 
   // Update dynamic badges / version
@@ -948,11 +1138,62 @@ $$('[data-topbar-slot]').forEach((b) => {
   });
 });
 
+// Tool bar pin selection
+$$('[data-pin-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.pinTab;
+    if (!tab) return;
+    const nextPinned = Array.isArray(features.pinnedTabs)
+      ? [...features.pinnedTabs]
+      : ['media', 'apps', 'prayer', 'focus'];
+    const idx = nextPinned.indexOf(tab);
+    if (idx >= 0) {
+      nextPinned.splice(idx, 1);
+    } else {
+      nextPinned.push(tab);
+    }
+    features.pinnedTabs = nextPinned;
+    syncToolPinUI();
+    api.setFeatures({ pinnedTabs: nextPinned });
+    saved(currentLang === 'ar' ? 'تم تحديث الأدوات المثبتة' : 'Pinned tools updated');
+  });
+});
+
+// Auto-clear notifications interval selection (Off | 1h | 2h | 4h | 12h | 24h)
+$$('[data-notif-autoclear]').forEach((b) => {
+  b.addEventListener('click', () => {
+    const hrs = Number(b.dataset.notifAutoclear) || 0;
+    features.notifAutoClearHours = hrs;
+    $$('[data-notif-autoclear]').forEach((btn) => btn.classList.toggle('sel', btn === b));
+    api.setFeatures({ notifAutoClearHours: hrs });
+    saved(currentLang === 'ar'
+      ? (hrs ? `سيتم مسح الإشعارات كل ${hrs} ساعة` : 'تم إيقاف المسح التلقائي للإشعارات')
+      : (hrs ? `Auto-clear every ${hrs}h` : 'Auto-clear disabled'));
+  });
+});
+
+// Notification History file open / clear buttons
+$('#btn-open-notif-file')?.addEventListener('click', async () => {
+  const res = await api.openNotifHistoryFile?.();
+  if (res && !res.ok) {
+    saved(currentLang === 'ar' ? 'تعذر فتح ملف السجل' : 'Could not open history file');
+  }
+});
+
+$('#btn-clear-notif-file')?.addEventListener('click', async () => {
+  const res = await api.clearNotifHistoryFile?.();
+  if (res && res.ok) {
+    saved(currentLang === 'ar' ? 'تم مسح ملف سجل الإشعارات' : 'Notification history file cleared');
+  }
+});
+
 // Taskbar toggle
 const taskbarToggle = $('#pref-taskbar-toggle');
 if (taskbarToggle) {
   taskbarToggle.addEventListener('change', (e) => {
-    api.setGeneral('skipTaskbar', !e.target.checked);
+    const skip = !e.target.checked;
+    features.skipTaskbar = skip;
+    api.setFeatures({ skipTaskbar: skip });
     saved('saved');
   });
 }
@@ -994,19 +1235,50 @@ function applyThemeColor(c) {
 
   const deepSw = $('#pref-deep-focus-toggle');
   if (deepSw) {
-    const nfStateRaw = localStorage.getItem('neurofocus_state');
-    const nfState = nfStateRaw ? JSON.parse(nfStateRaw) : {};
+    let nfState = {};
+    try {
+      const nfStateRaw = localStorage.getItem('neurofocus_state');
+      nfState = nfStateRaw ? JSON.parse(nfStateRaw) : {};
+    } catch {}
     deepSw.checked = !!nfState.deepFocus;
+
+    const syncDeepSwitch = (val) => {
+      const active = typeof val === 'boolean' ? val : !!val?.active;
+      deepSw.checked = active;
+      try {
+        nfState.deepFocus = active;
+        localStorage.setItem('neurofocus_state', JSON.stringify(nfState));
+      } catch {}
+    };
+
     if (api.getDeepFocus) {
       api.getDeepFocus().then((val) => {
-        if (typeof val === 'boolean') deepSw.checked = val;
-      });
+        if (typeof val === 'boolean' || typeof val?.active === 'boolean') syncDeepSwitch(val);
+      }).catch(() => {});
     }
-    deepSw.addEventListener('change', () => {
-      nfState.deepFocus = deepSw.checked;
-      localStorage.setItem('neurofocus_state', JSON.stringify(nfState));
+    api.onDeepFocusChanged?.((info) => syncDeepSwitch(info));
+
+    deepSw.addEventListener('change', async () => {
+      const targetState = deepSw.checked;
+      if (api.setDeepFocus) {
+        try {
+          const res = await api.setDeepFocus(targetState);
+          const ok = typeof res === 'boolean' ? (res === targetState || !targetState) : !!res?.ok;
+          if (!ok) {
+            deepSw.checked = !targetState;
+            const errMsg = res?.error || (currentLang === 'ar' ? 'تعذر تحديث التركيز العميق' : 'Failed to update Deep Focus');
+            saved(errMsg);
+            return;
+          }
+          syncDeepSwitch(typeof res?.active === 'boolean' ? res.active : targetState);
+        } catch {
+          deepSw.checked = !targetState;
+          return;
+        }
+      } else {
+        syncDeepSwitch(targetState);
+      }
       api.setFeatures({ deepFocus: deepSw.checked });
-      if (api.setDeepFocus) api.setDeepFocus(deepSw.checked);
       saved('deep_updated');
     });
   }
@@ -1281,19 +1553,58 @@ function showPage(id) {
   if (!document.getElementById(id)) id = 'general';
   $$('.page').forEach((p) => p.classList.toggle('on', p.id === id));
   links.forEach((a) => a.classList.toggle('on', a.dataset.page === id));
+  const heading = document.getElementById(id)?.querySelector('h1')?.textContent?.trim();
+  if (heading) document.title = `${heading} — HyperNova`;
   $('#content').scrollTop = 0;
   try { localStorage.setItem(PAGE_KEY, id); } catch {}
 }
-links.forEach((a) => a.addEventListener('click', (e) => {
-  e.preventDefault();
+let navHoverTimer = null;
+let navWheelLock = 0;
+function switchNavPage(pageId) {
+  if (!pageId) return;
+  const active = document.querySelector('.side a.on')?.dataset?.page;
+  if (active === pageId && !document.body.classList.contains('searching')) return;
   clearSearch();
-  showPage(a.dataset.page);
-}));
+  showPage(pageId);
+}
+links.forEach((a) => {
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    clearTimeout(navHoverTimer);
+    switchNavPage(a.dataset.page);
+  });
+  a.addEventListener('mouseenter', () => {
+    const qEl = document.getElementById('search');
+    if (qEl && document.activeElement === qEl && qEl.value.trim()) return;
+    clearTimeout(navHoverTimer);
+    navHoverTimer = setTimeout(() => {
+      switchNavPage(a.dataset.page);
+    }, 110);
+  });
+  a.addEventListener('mouseleave', () => {
+    clearTimeout(navHoverTimer);
+  });
+});
+const sideEl = document.querySelector('.side');
+if (sideEl) {
+  sideEl.addEventListener('wheel', (e) => {
+    if (!links.length) return;
+    const dy = e.deltaY || 0;
+    if (Math.abs(dy) < 4) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now < navWheelLock) return;
+    navWheelLock = now + 140;
+    clearTimeout(navHoverTimer);
+    const idx = Math.max(0, links.findIndex((el) => el.classList.contains('on')));
+    const nextIdx = Math.max(0, Math.min(links.length - 1, idx + (dy > 0 ? 1 : -1)));
+    if (nextIdx !== idx) switchNavPage(links[nextIdx].dataset.page);
+  }, { passive: false });
+}
 showPage(remembered());
 
 // ---- search filter ----
-const items = [...$$('.row, .chip')];
-const title = (el) => el.querySelector('b')?.textContent.toLowerCase() || '';
+const itemLabel = (el) => (el.querySelector('b, .chip-text') || el)?.textContent?.toLowerCase() || '';
 function search(q) {
   q = q.trim().toLowerCase();
   document.body.classList.toggle('searching', !!q);
@@ -1304,11 +1615,12 @@ function search(q) {
     showPage(remembered());
     return;
   }
-  for (const el of items) el.classList.toggle('miss', !title(el).includes(q));
+  const items = [...$$('.row, .chip, .tool-pin-card')];
+  for (const el of items) el.classList.toggle('miss', !itemLabel(el).includes(q));
   $$('.group').forEach((g) => {
     const head = g.querySelector('h2')?.textContent.toLowerCase().includes(q);
-    if (head) g.querySelectorAll('.miss').forEach((el) => { if (title(el)) el.classList.remove('miss'); });
-    g.classList.toggle('empty', !g.querySelector('.row:not(.miss):not(.off), .chip:not(.miss)'));
+    if (head) g.querySelectorAll('.miss').forEach((el) => { if (itemLabel(el)) el.classList.remove('miss'); });
+    g.classList.toggle('empty', !g.querySelector('.row:not(.miss):not(.off), .chip:not(.miss), .tool-pin-card:not(.miss)'));
   });
   let any = false;
   $$('.page').forEach((p) => {
@@ -1361,6 +1673,8 @@ const ADHAN_MUEZZINS = [
 
 let activeAdhanAudio = null;
 
+let activeSynthCtx = null;
+let synthCloseTimer = null;
 function stopAdhanPreview() {
   if (activeAdhanAudio) {
     try {
@@ -1369,15 +1683,27 @@ function stopAdhanPreview() {
     } catch (e) {}
     activeAdhanAudio = null;
   }
+  clearTimeout(synthCloseTimer);
+  synthCloseTimer = null;
+  if (activeSynthCtx) {
+    try { activeSynthCtx.close(); } catch {}
+    activeSynthCtx = null;
+  }
   const btn = document.getElementById('btn-preview-adhan');
-  if (btn) btn.innerHTML = currentLang === 'ar' ? '🔊 معاينة' : '🔊 Preview';
+  if (btn) {
+    btn.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>${currentLang === 'ar' ? 'معاينة' : 'Preview'}</span>`;
+  }
 }
 
 function playTwoTakbeersLocal(voice) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
+    if (activeSynthCtx) {
+      try { activeSynthCtx.close(); } catch {}
+    }
     const ctx = new AudioCtx();
+    activeSynthCtx = ctx;
     const t0 = ctx.currentTime + 0.05;
     const notes = [
       { f: 220, dur: 0.6, gain: 0.22 },
@@ -1406,22 +1732,34 @@ function playTwoTakbeersLocal(voice) {
       osc.stop(cur + n.dur + 0.1);
       cur += n.dur * 0.92;
     });
+    clearTimeout(synthCloseTimer);
+    synthCloseTimer = setTimeout(stopAdhanPreview, 7800);
   } catch (e) {}
 }
 
 function playAdhanTakbeers(muezzinId) {
-  if (activeAdhanAudio) {
+  if (activeAdhanAudio || activeSynthCtx) {
     stopAdhanPreview();
     return;
   }
   const muezzin = ADHAN_MUEZZINS.find(m => m.id === muezzinId) || ADHAN_MUEZZINS[0];
   const btn = document.getElementById('btn-preview-adhan');
-  if (btn) btn.innerHTML = currentLang === 'ar' ? '⏹️ إيقاف' : '⏹️ Stop';
+  if (btn) {
+    btn.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>${currentLang === 'ar' ? 'إيقاف' : 'Stop'}</span>`;
+  }
 
   const audio = new Audio();
   audio.src = muezzin.url;
   audio.volume = 1.0;
   activeAdhanAudio = audio;
+  let fallbackTriggered = false;
+  const triggerLocalFallback = (reason) => {
+    if (fallbackTriggered || activeAdhanAudio !== audio) return;
+    fallbackTriggered = true;
+    activeAdhanAudio = null;
+    console.warn('[adhan-preview] Falling back to local synthesis:', reason);
+    playTwoTakbeersLocal(muezzinId);
+  };
 
   const targetDuration = muezzin.takbirDurationSec || 30;
   const fadeStart = Math.max(0, targetDuration - 2.0);
@@ -1444,17 +1782,8 @@ function playAdhanTakbeers(muezzinId) {
     stopAdhanPreview();
   });
 
-  audio.addEventListener('error', (err) => {
-    console.warn('[adhan-preview] Network MP3 error, falling back to local synthesis:', err);
-    playTwoTakbeersLocal(muezzinId);
-    setTimeout(stopAdhanPreview, 5500);
-  });
-
-  audio.play().catch(e => {
-    console.warn('[adhan-preview] Audio play blocked, falling back to local synthesis:', e);
-    playTwoTakbeersLocal(muezzinId);
-    setTimeout(stopAdhanPreview, 5500);
-  });
+  audio.addEventListener('error', (err) => triggerLocalFallback(err));
+  audio.play().catch((e) => triggerLocalFallback(e));
 }
 
 // Adhan Voice Picker and Preview Handler
@@ -1546,6 +1875,34 @@ document.getElementById('btn-test-notif')?.addEventListener('click', () => {
   saved(currentLang === 'ar' ? 'تم إرسال إشعار تجريبي للجزيرة' : 'Test notification sent to Island');
 });
 
+// Notification Sound Tone Preview
+document.getElementById('btn-preview-tone')?.addEventListener('click', () => {
+  const tone = document.getElementById('pref-notif-tone')?.value || 'chime';
+  api.previewTone?.(tone);
+});
+
+// Voice & Meeting Recordings Folder Picker
+function refreshRecordingsDirLabel() {
+  api.getRecordingsDir?.().then((dir) => {
+    const el = document.getElementById('recordings-dir-label');
+    if (el && dir) el.textContent = dir;
+  }).catch(() => {});
+}
+refreshRecordingsDirLabel();
+
+document.getElementById('btn-change-recordings-dir')?.addEventListener('click', async () => {
+  const chosen = await api.selectRecordingsDir?.();
+  if (chosen && chosen.ok && chosen.dir) {
+    const el = document.getElementById('recordings-dir-label');
+    if (el) el.textContent = chosen.dir;
+    saved(currentLang === 'ar' ? 'تم تحديث مجلد التسجيلات' : 'Recordings folder updated');
+  }
+});
+
+document.getElementById('btn-open-recordings-dir-prefs')?.addEventListener('click', () => {
+  api.openRecordingsDir?.();
+});
+
 // About Page: Feedback, Bug Reports & Suggestions Mailer
 let cachedDevInfo = {
   appVersion: '3.0.0',
@@ -1593,8 +1950,48 @@ api.deviceInfo?.().then((info) => {
   }
 }).catch(() => {});
 
-document.getElementById('fb-type')?.addEventListener('change', updateFeedbackMailto);
+function updateFeedbackTypeIcon() {
+  const typeEl = document.getElementById('fb-type');
+  const icoEl = document.getElementById('fb-type-ico');
+  if (!typeEl || !icoEl) return;
+  const val = typeEl.value || 'Suggestion';
+  icoEl.dataset.kind = val;
+  const icons = {
+    'Suggestion': '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>',
+    'Bug Report': '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.88 1.88"/><path d="M14.12 3.88L16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>',
+    'Complaint': '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+    'Praise': '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
+  };
+  icoEl.innerHTML = icons[val] || icons.Suggestion;
+}
+
+function updateRevealEmailBtn() {
+  const revealBtn = document.getElementById('btn-reveal-support-email');
+  const directLink = document.getElementById('fb-direct-email-link');
+  if (!revealBtn || !directLink) return;
+  const isShown = !directLink.hidden;
+  revealBtn.setAttribute('aria-expanded', String(isShown));
+  const t = I18N[currentLang] || I18N.ar;
+  const label = isShown
+    ? (t.fb_hide_email_btn || (currentLang === 'ar' ? 'إخفاء البريد' : 'Hide Email'))
+    : (t.fb_show_email_btn || (currentLang === 'ar' ? 'إظهار البريد المباشر' : 'Show Email'));
+  const ico = isShown
+    ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+  revealBtn.innerHTML = `${ico}<span>${label}</span>`;
+}
+
+document.getElementById('fb-type')?.addEventListener('change', () => {
+  updateFeedbackTypeIcon();
+  updateFeedbackMailto();
+});
 document.getElementById('fb-message')?.addEventListener('input', updateFeedbackMailto);
+document.getElementById('btn-reveal-support-email')?.addEventListener('click', () => {
+  const directLink = document.getElementById('fb-direct-email-link');
+  if (!directLink) return;
+  directLink.hidden = !directLink.hidden;
+  updateRevealEmailBtn();
+});
 
 function handleFeedbackLinkClick(e) {
   updateFeedbackMailto();
@@ -1606,4 +2003,6 @@ function handleFeedbackLinkClick(e) {
 }
 document.getElementById('btn-send-feedback-mail')?.addEventListener('click', handleFeedbackLinkClick);
 document.getElementById('fb-direct-email-link')?.addEventListener('click', handleFeedbackLinkClick);
+updateFeedbackTypeIcon();
+updateRevealEmailBtn();
 updateFeedbackMailto();

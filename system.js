@@ -39,35 +39,63 @@ function fmtBits(bps) {
   return `${mbps.toFixed(1)} Mbps`;
 }
 
+let viewState = { systemActive: false, idleStatsActive: false };
+let statsTimer = null;
+let statsBusy = false;
+let idleStatTick = 0;
+
+function setViewState(next) {
+  const s = next && typeof next === 'object' ? next : {};
+  const nextSys = !!s.systemActive;
+  const nextIdle = !!s.idleStatsActive;
+  const becameActive = (nextSys && !viewState.systemActive) || (nextIdle && !viewState.idleStatsActive);
+  viewState = { systemActive: nextSys, idleStatsActive: nextIdle };
+  if (becameActive) tickStats();
+}
+
 async function tickStats() {
-  const now = cpuTimes();
-  const dTotal = now.total - lastCpu.total;
-  const cpu = dTotal > 0 ? 1 - (now.idle - lastCpu.idle) / dTotal : 0;
-  lastCpu = now;
-  const total = os.totalmem();
-  const used = total - os.freemem();
-
+  if (!send || statsBusy) return;
+  if (!viewState.systemActive && !viewState.idleStatsActive) return;
+  // When only idle pill rotates CPU/RAM (System tab is closed), update lightly at 4s and skip netstat.exe spawns
+  if (!viewState.systemActive) {
+    idleStatTick = (idleStatTick + 1) % 2;
+    if (idleStatTick !== 1) return;
+  }
+  statsBusy = true;
   try {
-    const ns = await sampleNetstat();
-    if (ns && lastNetstat) {
-      const dt = Math.max(0.5, (ns.t - lastNetstat.t) / 1000);
-      const rxBps = Math.max(0, (ns.rx - lastNetstat.rx) / dt);
-      const txBps = Math.max(0, (ns.tx - lastNetstat.tx) / dt);
-      const totalBps = (rxBps + txBps) * 8;
-      // Visual scale reference: 50 Mbps max for 100% bar fill
-      const pct = Math.min(1, Math.max(0, totalBps / (50 * 1e6)));
-      netThroughput = {
-        rxBps,
-        txBps,
-        rxStr: fmtBits(rxBps),
-        txStr: fmtBits(txBps),
-        pct: pct > 0.02 ? pct : (totalBps > 0 ? 0.04 : 0)
-      };
-    }
-    if (ns) lastNetstat = ns;
-  } catch {}
+    const now = cpuTimes();
+    const dTotal = now.total - lastCpu.total;
+    const cpu = dTotal > 0 ? 1 - (now.idle - lastCpu.idle) / dTotal : 0;
+    lastCpu = now;
+    const total = os.totalmem();
+    const used = total - os.freemem();
 
-  send('stats', { cpu, ram: used / total, ramUsed: used, ramTotal: total, net: netThroughput });
+    if (viewState.systemActive) {
+      try {
+        const ns = await sampleNetstat();
+        if (ns && lastNetstat) {
+          const dt = Math.max(0.5, (ns.t - lastNetstat.t) / 1000);
+          const rxBps = Math.max(0, (ns.rx - lastNetstat.rx) / dt);
+          const txBps = Math.max(0, (ns.tx - lastNetstat.tx) / dt);
+          const totalBps = (rxBps + txBps) * 8;
+          // Visual scale reference: 50 Mbps max for 100% bar fill
+          const pct = Math.min(1, Math.max(0, totalBps / (50 * 1e6)));
+          netThroughput = {
+            rxBps,
+            txBps,
+            rxStr: fmtBits(rxBps),
+            txStr: fmtBits(txBps),
+            pct: pct > 0.02 ? pct : (totalBps > 0 ? 0.04 : 0)
+          };
+        }
+        if (ns) lastNetstat = ns;
+      } catch {}
+    }
+
+    send('stats', { cpu, ram: used / total, ramUsed: used, ramTotal: total, net: netThroughput });
+  } finally {
+    statsBusy = false;
+  }
 }
 
 // ---- clipboard (kept in memory only; may contain sensitive text) ----
@@ -76,7 +104,12 @@ async function tickStats() {
 const MAX_CLIPS = 8;
 let clips = [];
 let lastClip = '';
-try { lastClip = clipboard.readText() || ''; } catch {}
+async function seedLastClip() {
+  try {
+    const t = await clipboard.readText();
+    if (typeof t === 'string' && !lastClip) lastClip = t;
+  } catch {}
+}
 async function clipboardChanged(isPrivate) {
   if (isPrivate) return;
   let text = '';
@@ -113,8 +146,12 @@ function clearClips() {
   send('clipboard', []);
 }
 
-// ---- weather (Open-Meteo, location from IP) ----
-let weather = null;
+// ---- weather (Open-Meteo, location from IP, cached for instant offline boot) ----
+let weather = settings.load('weather-cache.json', null);
+const log = require('./log');
+const network = require('./network');
+let lastWeatherErrKey = '';
+let lastWeatherErrAt = 0;
 
 // IP geolocation with fallbacks (free services rate-limit often)
 async function locate() {
@@ -185,22 +222,63 @@ async function fetchWeather() {
     const loc = { latitude: lat, longitude: lon, city };
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
-      '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1';
+      '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day' +
+      '&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,wind_speed_10m,weather_code,is_day' +
+      '&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2';
     const w = await (await fetch(url, { signal: AbortSignal.timeout(10000) })).json();
-    if (!w || !w.current) return;
+    if (!w || !w.current) {
+      weatherTimer = setTimeout(fetchWeather, 2 * 60 * 1000);
+      return;
+    }
+    const times = Array.isArray(w.hourly?.time) ? w.hourly.time : [];
+    const curPrefix = String(w.current.time || '').slice(0, 13);
+    let startIdx = curPrefix ? times.findIndex((t) => String(t).slice(0, 13) >= curPrefix) : 0;
+    if (startIdx < 0) startIdx = 0;
+    const hourly = [];
+    for (let i = startIdx; i < Math.min(times.length, startIdx + 12); i++) {
+      const tStr = String(times[i] || '');
+      const h24 = Number(tStr.slice(11, 13));
+      const tVal = w.hourly.temperature_2m?.[i];
+      hourly.push({
+        time: tStr,
+        hour24: Number.isFinite(h24) ? h24 : 0,
+        temp: Number.isFinite(tVal) ? Math.round(tVal) : Math.round(w.current.temperature_2m),
+        feels: Math.round(w.hourly.apparent_temperature?.[i] ?? tVal ?? w.current.temperature_2m),
+        humidity: Math.round(w.hourly.relative_humidity_2m?.[i] ?? w.current.relative_humidity_2m ?? 0),
+        wind: Math.round(w.hourly.wind_speed_10m?.[i] ?? w.current.wind_speed_10m ?? 0),
+        pop: Math.round(w.hourly.precipitation_probability?.[i] ?? 0),
+        code: Number(w.hourly.weather_code?.[i] ?? w.current.weather_code ?? 0),
+        isDay: w.hourly.is_day ? !!w.hourly.is_day[i] : !!w.current.is_day,
+      });
+    }
     weather = {
       city: loc.city || '',
       temp: Math.round(w.current.temperature_2m),
+      feelsLike: Math.round(w.current.apparent_temperature ?? w.current.temperature_2m),
+      humidity: Math.round(w.current.relative_humidity_2m ?? 0),
+      wind: Math.round(w.current.wind_speed_10m ?? 0),
       code: w.current.weather_code,
       isDay: !!w.current.is_day,
       hi: Math.round(w.daily.temperature_2m_max[0]),
       lo: Math.round(w.daily.temperature_2m_min[0]),
+      hourly,
     };
     send('weather', weather);
+    settings.save('weather-cache.json', weather);
+    lastWeatherErrKey = '';
     weatherTimer = setTimeout(fetchWeather, 20 * 60 * 1000);
   } catch (err) {
-    console.error('[weather]', err.message);
-    weatherTimer = setTimeout(fetchWeather, 2 * 60 * 1000);
+    const msg = String(err?.message || err || 'unknown');
+    const isNetErr = /fetch failed|aborted|timeout|no location|network|ENOTFOUND|ECONN|ETIMEDOUT/i.test(msg);
+    const isOffline = network.snapshot?.()?.internet === false || network.snapshot?.()?.link === 'none';
+    const now = Date.now();
+    if (!isOffline && (msg !== lastWeatherErrKey || now - lastWeatherErrAt > 30 * 60 * 1000)) {
+      lastWeatherErrKey = msg;
+      lastWeatherErrAt = now;
+      if (isNetErr) log.info(`[weather] transient network delay (${msg}); using cached weather`);
+      else console.error('[weather]', msg);
+    }
+    weatherTimer = setTimeout(fetchWeather, 3 * 60 * 1000);
   }
 }
 
@@ -210,8 +288,9 @@ function snapshot() {
 
 function start(sender) {
   send = sender;
-  setInterval(tickStats, 2000);
+  seedLastClip();
+  if (!statsTimer) statsTimer = setInterval(tickStats, 2000);
   fetchWeather();
 }
 
-module.exports = { start, copyClip, clearClips, snapshot, getLocation, locationInfo, searchCity, setLocation, onLocationChange, lastSmart, writeQuiet, clipboardChanged };
+module.exports = { start, setViewState, copyClip, clearClips, snapshot, getLocation, locationInfo, searchCity, setLocation, onLocationChange, lastSmart, writeQuiet, clipboardChanged };

@@ -1,6 +1,6 @@
 let focusInputActive = false;
 const {
-  app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, globalShortcut, desktopCapturer, shell,
+  app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, globalShortcut, desktopCapturer, shell, dialog, powerMonitor,
 } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -38,14 +38,18 @@ app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,Audio
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('log-level', '3'); // Suppress noisy internal Chromium WebRTC warnings
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128 --expose-gc');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128');
 app.commandLine.appendSwitch('renderer-process-limit', '1');
 app.commandLine.appendSwitch('disable-site-isolation-trials');
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('disable-component-update');
 
 const WIN_W = 860;
-const WIN_H = 490;
+const WIN_H = 540;
 let focusModeActive = true;
-const HOVER_INTENT_MS = 280;
+const HOVER_INTENT_MS = 35;
+let cachedWinBounds = null;
+let pollCursorTimer = null;
 
 let win = null;
 let tray = null;
@@ -61,8 +65,8 @@ let prefs = Object.assign(
 // The island's position is an "anchor": the top-center of the collapsed pill, in screen
 // coordinates. The window (always fully on screen) follows it, and the renderer places the
 // island inside the window so it expands toward the free space near screen edges.
-const PILL_HALF_W = 150;   // half of the widest collapsed pill (keep in sync with style.css)
-const PILL_H = 34;
+const PILL_HALF_W = 135;   // half of the widest collapsed pill (keep in sync with style.css)
+const PILL_H = 30;
 const FLOAT_TOP = 8;       // gap above a floating island inside the window
 const SNAP_PX = 28;        // distance from the top edge that docks the island
 const CENTER_SNAP_PX = 40; // horizontal magnet to the screen center while docked
@@ -72,16 +76,31 @@ const V_PILL_HALF_H = 124;
 let anchor = null;
 let lastLayout = '';
 
+function revealIsland(focusInput = false) {
+  if (userHidden) {
+    userHidden = false;
+    updateVisibility();
+    notifyGeneral();
+  }
+  if (win && !win.isDestroyed()) {
+    if (!win.isVisible()) win.show();
+    if (focusInput) {
+      focusInputActive = true;
+      win.setFocusable(true);
+      try { app.focus({ steal: true }); } catch {}
+    } else if (!win.isFocusable()) {
+      win.setFocusable(true);
+    }
+    win.focus();
+  }
+}
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    userHidden = false;
-    if (win) {
-      if (!win.isVisible()) win.show();
-      win.focus();
-    }
+    revealIsland(false);
     send('toggle');
   });
 }
@@ -107,8 +126,10 @@ function send(channel, data) {
 }
 
 function defaultAnchor() {
-  const { bounds } = screen.getPrimaryDisplay();
-  return { x: bounds.x + bounds.width / 2, y: bounds.y + FLOAT_TOP };
+  const { bounds, workArea } = screen.getPrimaryDisplay();
+  const topBarH = workArea.y - bounds.y;
+  const topY = topBarH >= 24 ? bounds.y + Math.max(1, Math.round((topBarH - PILL_H) / 2)) : bounds.y + FLOAT_TOP;
+  return { x: bounds.x + bounds.width / 2, y: topY };
 }
 
 function clamp(v, lo, hi) {
@@ -144,10 +165,11 @@ function layoutAddressBar() {
   const top = Math.round(r.y + r.height / 2 - sh / 2);
   const wx = Math.round(clamp(cx - WIN_W / 2, b.x, b.x + b.width - WIN_W));
   const wy = Math.round(clamp(top - FLOAT_TOP, b.y, b.y + b.height - WIN_H));
-  const cur = win.getBounds();
+  const cur = cachedWinBounds || win.getBounds();
   if (cur.x !== wx || cur.y !== wy || cur.width !== WIN_W || cur.height !== WIN_H) {
     win.setBounds({ x: wx, y: wy, width: WIN_W, height: WIN_H });
   }
+  cachedWinBounds = { x: wx, y: wy, width: WIN_W, height: WIN_H };
   const msg = {
     x: Math.round(cx - wx), y: top - wy, docked: false, vertical: false, side: prefs.side,
     addr: omni.focus ? 'line' : 'slim', sw, sh,
@@ -163,16 +185,20 @@ function topBarTrayReserve(bounds) {
   return clamp(Math.round(bounds.width * 0.175), 245, 315);
 }
 
+let lastAnchorOnTopBar = false;
+let lastSkipTaskbar = features.get().skipTaskbar !== false;
+
 function computeTopBarSlotY(display) {
   const b = display.bounds;
   const wa = display.workArea;
   const topBarH = wa.y - b.y;
-  return topBarH >= 24 ? b.y + Math.max(2, Math.round((topBarH - PILL_H) / 2)) : b.y + FLOAT_TOP;
+  return topBarH >= 24 ? b.y + Math.max(1, Math.round((topBarH - PILL_H) / 2)) : b.y + FLOAT_TOP;
 }
 
 function layout() {
   if (!win || !anchor) return;
-  const slot = !drag ? (features.get().topBarSlot || 'auto') : 'auto';
+  const fNow = features.get();
+  const slot = !drag ? (fNow.topBarSlot || 'auto') : 'auto';
   // not while the user drags the island somewhere else
   if (omni && !drag && slot === 'auto') {
     layoutAddressBar();
@@ -181,6 +207,7 @@ function layout() {
   const display = screen.getDisplayNearestPoint({ x: Math.round(anchor.x), y: Math.round(anchor.y) });
   const b = display.bounds;
   const wa = display.workArea;
+  const waTopGap = wa.y - b.y >= 24 ? wa.y - b.y : 0;
   let wx;
   let wy;
   let rightEdge = null;
@@ -203,15 +230,32 @@ function layout() {
     wx = Math.round(clamp(rightEdge + 16 - WIN_W, b.x, b.x + b.width - WIN_W));
     wy = Math.round(b.y);
   } else {
+    const ceilingTop = b.y;
+    const minTopY = ceilingTop + (prefs.docked ? 0 : (waTopGap > 0 ? 0 : FLOAT_TOP));
     anchor.x = clamp(anchor.x, b.x + PILL_HALF_W, b.x + b.width - PILL_HALF_W);
-    anchor.y = prefs.docked ? b.y : clamp(anchor.y, b.y, wa.y + wa.height - PILL_H - 6);
+    anchor.y = prefs.docked ? ceilingTop : clamp(anchor.y, minTopY, wa.y + wa.height - PILL_H - 6);
     wx = Math.round(clamp(anchor.x - WIN_W / 2, b.x, b.x + b.width - WIN_W));
-    wy = Math.round(prefs.docked ? b.y : clamp(anchor.y - FLOAT_TOP, b.y, wa.y + wa.height - WIN_H));
+    if (prefs.docked || (waTopGap > 0 && anchor.y < wa.y)) {
+      wy = Math.round(ceilingTop);
+    } else {
+      const minWinY = waTopGap > 0 ? wa.y : b.y;
+      wy = Math.round(clamp(anchor.y - FLOAT_TOP, minWinY, wa.y + wa.height - WIN_H));
+    }
   }
-  const cur = win.getBounds();
+  const cur = cachedWinBounds || win.getBounds();
   if (cur.x !== wx || cur.y !== wy || cur.width !== WIN_W || cur.height !== WIN_H) {
     win.setBounds({ x: wx, y: wy, width: WIN_W, height: WIN_H });
+    ensureIslandTopmost();
   }
+  cachedWinBounds = { x: wx, y: wy, width: WIN_W, height: WIN_H };
+  const inTopSlot = !prefs.vertical && (slot === 'top-center' || slot === 'top-right');
+  const placedOverTopBar = !prefs.vertical && ((waTopGap > 0 && anchor.y < wa.y) || inTopSlot);
+  lastAnchorOnTopBar = placedOverTopBar;
+  const overlayOnTaskbar = fNow.topBarOverlay !== false;
+  const topBarH = waTopGap || (inTopSlot ? 36 : 0);
+  const topBarInset = overlayOnTaskbar
+    ? 0
+    : (inTopSlot ? Math.max(waTopGap, 36) : (waTopGap ? Math.max(0, wa.y - wy) : 0));
   const msg = {
     x: Math.round(anchor.x - wx),
     y: Math.round(anchor.y - wy),
@@ -220,7 +264,10 @@ function layout() {
     side: prefs.side,
     slot: prefs.vertical ? 'auto' : slot,
     rightEdge: rightEdge !== null ? Math.round(rightEdge - wx) : null,
-    topBarH: (wa.y - b.y >= 24) ? (wa.y - b.y) : 0,
+    topBarH,
+    topBarInset,
+    onTopTaskbar: placedOverTopBar,
+    topBarOverlay: overlayOnTaskbar,
   };
   const key = JSON.stringify(msg);
   if (key !== lastLayout) {
@@ -287,7 +334,12 @@ ipcMain.on('drag-start', () => {
 function followCursor() {
   if (!drag || !win || win.isDestroyed()) return;
   const p = screen.getCursorScreenPoint();
-  const b = screen.getDisplayNearestPoint(p).bounds;
+  if (drag.lx === p.x && drag.ly === p.y) return;
+  drag.lx = p.x;
+  drag.ly = p.y;
+  const disp = screen.getDisplayNearestPoint(p);
+  const b = disp.bounds;
+  const wa = disp.workArea;
   if (prefs.vertical) {
     // slides along the edge; crossing the middle of the screen moves it to the other side
     prefs.side = p.x < b.x + b.width / 2 ? 'left' : 'right';
@@ -296,13 +348,22 @@ function followCursor() {
     return;
   }
   const next = { x: p.x - drag.ox, y: p.y - drag.oy };
-  const docked = next.y - b.y < SNAP_PX;
-  if (docked) {
-    next.y = b.y;
+  const waTopGap = wa.y - b.y >= 24 ? wa.y - b.y : 0;
+  const topSnapBand = waTopGap > 0 ? Math.max(SNAP_PX, waTopGap) : SNAP_PX;
+  const inTopZone = next.y - b.y < topSnapBand;
+  let docked = false;
+  if (inTopZone) {
     const center = b.x + b.width / 2;
     const traySpotX = b.x + b.width - topBarTrayReserve(b) - PILL_HALF_W;
     if (Math.abs(next.x - center) < CENTER_SNAP_PX) next.x = center;
     else if (Math.abs(next.x - traySpotX) < CENTER_SNAP_PX) next.x = traySpotX;
+    if (waTopGap > 0 && features.get().islandStyle !== 'notch' && next.y - b.y > 3) {
+      docked = false;
+      next.y = computeTopBarSlotY(disp);
+    } else {
+      docked = true;
+      next.y = b.y;
+    }
   }
   prefs.docked = docked;
   anchor = next;
@@ -322,11 +383,12 @@ ipcMain.on('drag-end', () => {
 });
 
 function updateVisibility() {
-  if (!win) return;
-  const shouldShow = !userHidden;
+  if (!win || win.isDestroyed()) return;
+  const f = features.get();
+  const shouldShow = !userHidden && !(fullscreenHidden && f.hideFullscreen);
   if (shouldShow && !win.isVisible()) {
     win.show();
-    win.setSkipTaskbar(features.get().skipTaskbar !== false);
+    win.setSkipTaskbar(f.skipTaskbar !== false);
     ensureIslandTopmost();
   }
   if (!shouldShow && win.isVisible()) win.hide();
@@ -366,9 +428,13 @@ function sendIslandHwnd() {
 }
 
 function ensureIslandTopmost() {
+  if (dummyParent && !dummyParent.isDestroyed()) {
+    try { dummyParent.setAlwaysOnTop(true, 'screen-saver'); } catch {}
+  }
   if (win && !win.isDestroyed()) {
     try {
       win.setAlwaysOnTop(true, 'screen-saver');
+      win.moveTop();
       mediaWrite('pin-topmost');
     } catch {}
   }
@@ -387,7 +453,7 @@ function createWindow() {
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
-    skipTaskbar: true,
+    skipTaskbar: features.get().skipTaskbar !== false,
     focusable: true,
     hasShadow: false,
     show: false,
@@ -405,18 +471,20 @@ function createWindow() {
 
   win.on('blur', ensureIslandTopmost);
   win.on('focus', ensureIslandTopmost);
+  win.on('move', () => {
+    if (win && !win.isDestroyed()) cachedWinBounds = win.getBounds();
+  });
   win.on('show', () => {
     ensureIslandTopmost();
     sendIslandHwnd();
   });
 
   win.webContents.on('preload-error', (_e, p, err) => console.error('[preload-error]', p, err));
-  win.webContents.on('console-message', (e, level, message, line, source) => {
-    // Electron 35+ passes one event object with string levels; older versions passed arguments
-    const lv = typeof e.level === 'string' ? e.level : level;
-    const msg = e.message ?? message;
-    const src = e.sourceId ?? source;
-    const ln = e.lineNumber ?? line;
+  win.webContents.on('console-message', (e) => {
+    const lv = e?.level;
+    const msg = e?.message || '';
+    const src = e?.sourceId || '';
+    const ln = e?.lineNumber ?? 0;
     if (lv === 'warning' || lv === 'error' || lv >= 2) console.error('[renderer]', msg, src ? `(${path.basename(src)}:${ln})` : '');
   });
   // absolute: when started through the resources/app stub the app root isn't this folder
@@ -449,32 +517,72 @@ function bridgeStatus() {
   return { state: fresh ? 'ok' : bridge.state === 'starting' ? 'starting' : 'failed', detail: bridge.detail, engine: bridge.engine };
 }
 
-function syncHelperNotificationPolicy() {
+let lastNotifPolicyKey = '';
+let lastOmniSent = null;
+function syncHelperNotificationPolicy(force = false) {
   const f = features.get();
   const islandOn = f.islandNotifications !== false;
   const replaceOn = islandOn && f.replaceWindowsNotifications !== false;
-  if (!islandOn) mediaWrite('notif-capture-off');
-  else if (replaceOn) mediaWrite('notif-replace-on');
-  else {
-    mediaWrite('notif-replace-off');
-    mediaWrite('notif-capture-on');
+  const silentOn = islandOn && f.notifSilentMode === true;
+  const key = `${islandOn ? 1 : 0}|${replaceOn ? 1 : 0}|${silentOn ? 1 : 0}`;
+  if (force || key !== lastNotifPolicyKey) {
+    lastNotifPolicyKey = key;
+    if (!islandOn) {
+      mediaWrite('notif-capture-off');
+    } else {
+      if (replaceOn) mediaWrite('notif-replace-on');
+      else {
+        mediaWrite('notif-replace-off');
+        mediaWrite('notif-capture-on');
+      }
+      mediaWrite(silentOn ? 'notif-silent-on' : 'notif-silent-off');
+    }
+  }
+  const omniOn = !!f.addrIsland || !!deepFocusActive;
+  if (force || omniOn !== lastOmniSent) {
+    lastOmniSent = omniOn;
+    mediaWrite(omniOn ? 'omni-on' : 'omni-off');
   }
 }
 
 const recentNotifs = new Map();
 
+let mediaRestartTimer = null;
+function scheduleMediaRestart() {
+  if (quitting || mediaRestartTimer) return;
+  mediaRestartTimer = setTimeout(() => {
+    mediaRestartTimer = null;
+    startMedia();
+  }, 3000);
+}
+
+let lastIdleMediaKey = '';
 function startMedia() {
+  if (quitting || media) return;
+  lastNotifPolicyKey = '';
+  lastOmniSent = null;
+  lastIdleMediaKey = '';
   media = spawn(HELPER(), [], { windowsHide: true });
-  setTimeout(() => {
-    syncHelperNotificationPolicy();
-    sendIslandHwnd();
-  }, 200);
   let syncedOnce = false;
+  setTimeout(() => {
+    if (!syncedOnce) {
+      syncedOnce = true;
+      syncHelperNotificationPolicy(true);
+      sendIslandHwnd();
+      if (deepFocusActive) {
+        mediaWrite(`pac-on ${deepFocus.PAC_URL}`);
+        mediaWrite('hide-desktop-icons');
+      }
+    }
+  }, 400);
   let buffer = '';
+  media.stdin?.on('error', () => {});
   media.on('error', (err) => {
     console.error('[media] failed to start:', err.message);
     bridge.state = 'failed';
     bridge.detail = err.message;
+    media = null;
+    scheduleMediaRestart();
   });
   media.stderr.setEncoding('utf8');
   media.stderr.on('data', (d) => {
@@ -495,8 +603,12 @@ function startMedia() {
         bridge.state = 'ok';
         if (!syncedOnce) {
           syncedOnce = true;
-          syncHelperNotificationPolicy();
+          syncHelperNotificationPolicy(true);
           sendIslandHwnd();
+          if (deepFocusActive) {
+            mediaWrite(`pac-on ${deepFocus.PAC_URL}`);
+            mediaWrite('hide-desktop-icons');
+          }
         }
         if (data.error) console.error('[media]', data.error);
         if (typeof data.clip === 'number') onClipboardSeq(data.clip, !!data.clipPriv);
@@ -573,7 +685,18 @@ function startMedia() {
           fullscreenHidden = data.fs;
           updateVisibility();
         }
-        send('media', data);
+        if ('has' in data) {
+          if (!data.has) {
+            const idleKey = `${data.vol ?? ''}|${data.muted ? 1 : 0}|${data.bright ?? ''}|${data.fs ? 1 : 0}|${data.kl ?? ''}|${data.caps ? 1 : 0}|${data.fgProc || ''}|${Math.floor((data.idle || 0) / 30)}`;
+            if (idleKey !== lastIdleMediaKey) {
+              lastIdleMediaKey = idleKey;
+              send('media', data);
+            }
+          } else {
+            lastIdleMediaKey = '';
+            send('media', data);
+          }
+        }
       } catch {}
     }
   });
@@ -583,7 +706,7 @@ function startMedia() {
       bridge.state = 'failed';
       bridge.detail ||= `helper exited (code ${code})`;
     }
-    if (!quitting) setTimeout(startMedia, 3000);
+    scheduleMediaRestart();
   });
 }
 
@@ -628,7 +751,7 @@ ipcMain.on('shot-to-shelf', async () => {
     fs.writeFileSync(file, lastShot.toPNG());
     shelf.add([file]);
     send('shelf', await shelf.list());
-    send('shot-saved', { name: path.basename(file) });
+    send('shot-saved', { name: path.basename(file), path: file });
   } catch (err) {
     console.error('[screenshot]', err.message);
   }
@@ -648,20 +771,19 @@ ipcMain.handle('capture-screenshot', async () => {
       hid = true;
       await new Promise((r) => setTimeout(r, 90));
     }
-    const psCmd = `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap($b.Width,$b.Height); $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $bmp.Save('${file.replace(/'/g, "''")}',[System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose();`;
+    const psCmd = `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap($b.Width,$b.Height); $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $bmp.Save('${file.replace(/'/g, "''")}',[System.Drawing.Imaging.ImageFormat]::Png); try { [System.Windows.Forms.Clipboard]::SetImage($bmp) } catch {}; $g.Dispose(); $bmp.Dispose();`;
     await new Promise((resolve, reject) => {
-      const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCmd], { windowsHide: true });
+      const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Sta', '-WindowStyle', 'Hidden', '-Command', psCmd], { windowsHide: true });
       ps.on('error', reject);
       ps.on('exit', (code) => (code === 0 && fs.existsSync(file) ? resolve() : reject(new Error(`exit ${code}`))));
     });
     const img = nativeImage.createFromPath(file);
     if (!img.isEmpty()) {
       lastShot = img;
-      try { clipboard.writeImage(img); } catch {}
     }
     shelf.add([file]);
     send('shelf', await shelf.list());
-    send('shot-saved', { name: path.basename(file) });
+    send('shot-saved', { name: path.basename(file), path: file });
     return { ok: true, name: path.basename(file), path: file };
   } catch (err) {
     console.error('[capture-screenshot]', err.message);
@@ -673,11 +795,17 @@ ipcMain.handle('capture-screenshot', async () => {
 
 const MEDIA_CMD = /^(toggle|next|prev|mute|seek \d+(\.\d+)?|vol [01](\.\d+)?|bright \d{1,3})$/;
 ipcMain.on('media-cmd', (_e, cmd) => {
-  if (media && typeof cmd === 'string' && MEDIA_CMD.test(cmd)) media.stdin.write(cmd + '\n');
+  if (typeof cmd === 'string' && MEDIA_CMD.test(cmd)) mediaWrite(cmd);
 });
 
 function mediaWrite(cmd) {
-  if (media) media.stdin.write(cmd + '\n');
+  if (media && !media.killed && media.stdin && !media.stdin.destroyed && media.stdin.writable) {
+    try {
+      media.stdin.write(cmd + '\n');
+      return true;
+    } catch {}
+  }
+  return false;
 }
 
 // --- mini player (pop a YouTube video out of the browser) ---
@@ -693,17 +821,23 @@ function findTabUrl(proc, title) {
   return new Promise((resolve) => {
     const ps = spawn(HELPER(), ['yturl', proc, String(title || '').slice(0, 200)], { windowsHide: true });
     let out = '';
-    const timer = setTimeout(() => ps.kill(), 10000);
-    ps.on('error', () => resolve(''));
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(() => { try { ps.kill(); } catch {} finish(''); }, 10000);
+    ps.on('error', () => finish(''));
     ps.stdout.setEncoding('utf8');
     ps.stdout.on('data', (d) => (out += d));
     ps.on('exit', () => {
-      clearTimeout(timer);
       try {
         const r = JSON.parse(out.replace(/^﻿/, '').trim());
-        resolve(r.url || '');
+        finish(r.url || '');
       } catch {
-        resolve('');
+        finish('');
       }
     });
   });
@@ -780,12 +914,18 @@ ipcMain.on('interactive-mode', (_e, on) => {
   }
 });
 
+let lastTopmostAt = 0;
 ipcMain.on('island-rect', (_e, r) => {
   const resized = r.width !== islandRect.width || r.height !== islandRect.height;
   islandRect = r;
   if (resized) {
     busyUntil = Date.now() + 2000;
     scheduleCapture(120);
+    const now = Date.now();
+    if (r.settled !== false || now - lastTopmostAt > 300) {
+      lastTopmostAt = now;
+      ensureIslandTopmost();
+    }
   }
 });
 
@@ -796,58 +936,74 @@ function setActive(on) {
   if (on) {
     scheduleCapture(60);
     win.setFocusable(true);
+    ensureIslandTopmost();
   } else {
     // Only drop focusable if no input is currently active
     if (!focusInputActive && win.isFocusable()) {
       win.setFocusable(false);
-    }
-    // Trim memory when island collapses to idle
-    if (global.gc) {
-      try { global.gc(); } catch {}
+      ensureIslandTopmost();
     }
   }
   send('hover', on);
 }
 
 // Nova's eyes follow the cursor while it is near the island (sent only on real movement).
-const NEAR_PX = 260;
+const NEAR_PX = 240;
 let nearSent = null;
 function sendNear(x, y) {
   if (!features.get().novaEyes || !islandRect.width) return;
   const dx = Math.round(x - (islandRect.x + islandRect.width / 2));
   const dy = Math.round(y - (islandRect.y + islandRect.height / 2));
-  const near = Math.hypot(dx, dy) < NEAR_PX;
-  if (!near) {
-    if (nearSent) send('near', null);
-    nearSent = null;
+  if (Math.abs(dx) >= NEAR_PX || Math.abs(dy) >= NEAR_PX || (dx * dx + dy * dy) >= NEAR_PX * NEAR_PX) {
+    if (nearSent !== null) {
+      nearSent = null;
+      send('near', null);
+    }
     return;
   }
-  if (nearSent && Math.abs(nearSent.dx - dx) < 3 && Math.abs(nearSent.dy - dy) < 3) return;
+  if (nearSent && Math.abs(nearSent.dx - dx) < 4 && Math.abs(nearSent.dy - dy) < 4) return;
   nearSent = { dx, dy };
   send('near', nearSent);
 }
 
 function pollCursor() {
-  if (!win || win.isDestroyed() || !win.isVisible() || drag) return;
+  if (!win || win.isDestroyed() || !win.isVisible() || drag) return 120;
   const p = screen.getCursorScreenPoint();
-  const b = win.getBounds();
+  const b = cachedWinBounds || win.getBounds();
+  if (!b) return 120;
+  cachedWinBounds = b;
   const x = p.x - b.x;
   const y = p.y - b.y;
   sendNear(x, y);
-  const pad = active ? 8 : 2;
+  const pad = active ? 10 : 6;
+  const minY = (!active && lastAnchorOnTopBar) ? Math.min(0, islandRect.y - pad) : (islandRect.y - pad);
   const now =
+    islandRect.width > 0 &&
     x >= islandRect.x - pad &&
     x <= islandRect.x + islandRect.width + pad &&
-    y >= islandRect.y - pad &&
+    y >= minY &&
     y <= islandRect.y + islandRect.height + pad;
   if (now && !inside) enteredAt = Date.now();
   inside = now;
   if (!now) {
     suppressUntilLeave = false;
     setActive(false);
-  } else if (!active && !suppressUntilLeave && (interactiveMode || Date.now() - enteredAt >= HOVER_INTENT_MS)) {
+  } else if (!active && !suppressUntilLeave && (interactiveMode || Date.now() - enteredAt >= (lastAnchorOnTopBar ? 15 : HOVER_INTENT_MS))) {
     setActive(true);
   }
+  const nearZone =
+    islandRect.width > 0 &&
+    x >= islandRect.x - 160 &&
+    x <= islandRect.x + islandRect.width + 160 &&
+    y >= islandRect.y - 110 &&
+    y <= islandRect.y + islandRect.height + 110;
+  return (inside || active || interactiveMode || nearZone) ? 14 : 54;
+}
+
+function schedulePollCursor() {
+  if (pollCursorTimer) clearTimeout(pollCursorTimer);
+  const delay = pollCursor();
+  pollCursorTimer = setTimeout(schedulePollCursor, delay);
 }
 
 // Text inputs (app search) need keyboard focus; the window is otherwise non-focusable.
@@ -1071,6 +1227,7 @@ ipcMain.handle('features-get', () => features.get());
 
 // --- Deep Focus (Force Majeure) & Focus Shield (Whitelist / Blacklist) ---
 const deepFocus = require('./deep-focus');
+const DEEPFOCUS_STATE_FILE = path.join(app.getPath('userData'), 'deepfocus.state');
 let deepFocusActive = false;
 let lastDistractionToast = 0;
 
@@ -1088,6 +1245,108 @@ let focusShieldConfig = Object.assign(
   defaultFocusShield,
   settings.load('focus-shield.json', {})
 );
+deepFocus.setBlockedDomains(focusShieldConfig.blacklist);
+
+function loadDeepFocusStateFile() {
+  try {
+    if (!fs.existsSync(DEEPFOCUS_STATE_FILE)) return null;
+    const raw = fs.readFileSync(DEEPFOCUS_STATE_FILE, 'utf8');
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function saveDeepFocusStateFile(data) {
+  try {
+    fs.mkdirSync(path.dirname(DEEPFOCUS_STATE_FILE), { recursive: true });
+    fs.writeFileSync(DEEPFOCUS_STATE_FILE, JSON.stringify(data, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('[deep-focus] Failed to save state file:', err.message);
+  }
+}
+
+function clearDeepFocusStateFile() {
+  try {
+    if (fs.existsSync(DEEPFOCUS_STATE_FILE)) fs.unlinkSync(DEEPFOCUS_STATE_FILE);
+  } catch {}
+}
+
+function readDeepFocusBaselineSync() {
+  try {
+    const { execFileSync } = require('child_process');
+    const exe = HELPER();
+    if (!fs.existsSync(exe)) return { hasAutoConfig: false, autoConfigUrl: '', hasHideIcons: true, hideIcons: 0 };
+    const out = execFileSync(exe, ['df-read'], { windowsHide: true, encoding: 'utf8', timeout: 3000 }).trim();
+    const parsed = JSON.parse(out);
+    // Guard against backing up our own leftover local PAC URL
+    if (parsed.hasAutoConfig && String(parsed.autoConfigUrl || '').includes('127.0.0.1:28472')) {
+      parsed.hasAutoConfig = false;
+      parsed.autoConfigUrl = '';
+    }
+    return parsed;
+  } catch {
+    return { hasAutoConfig: false, autoConfigUrl: '', hasHideIcons: true, hideIcons: 0 };
+  }
+}
+
+function buildRestoreTokens(snap) {
+  const pacTok = (snap && snap.hasAutoConfig && snap.autoConfigUrl && !String(snap.autoConfigUrl).includes('127.0.0.1:28472'))
+    ? Buffer.from(String(snap.autoConfigUrl), 'utf8').toString('base64')
+    : '__NONE__';
+  const iconsTok = (snap && snap.hasHideIcons && Number.isFinite(Number(snap.hideIcons)))
+    ? String(Number(snap.hideIcons))
+    : '0';
+  return { pacTok, iconsTok };
+}
+
+function restoreDeepFocusRegistrySync(snap) {
+  try {
+    const { execFileSync } = require('child_process');
+    const exe = HELPER();
+    if (!fs.existsSync(exe)) return;
+    const { pacTok, iconsTok } = buildRestoreTokens(snap);
+    execFileSync(exe, ['df-restore', pacTok, iconsTok], { windowsHide: true, timeout: 4000 });
+  } catch (err) {
+    console.warn('[deep-focus] Sync restore failed:', err.message);
+  }
+}
+
+function cleanupDeepFocus(reason = 'cleanup', syncRestore = false) {
+  const existingState = loadDeepFocusStateFile();
+  const wasDirty = deepFocusActive || !!(existingState && existingState.active);
+  deepFocusActive = false;
+  syncHelperNotificationPolicy();
+
+  if (wasDirty) {
+    const { pacTok, iconsTok } = buildRestoreTokens(existingState);
+    if (!syncRestore && media && !media.killed && media.stdin && media.stdin.writable) {
+      mediaWrite(`df-restore ${pacTok} ${iconsTok}`);
+    } else {
+      restoreDeepFocusRegistrySync(existingState);
+    }
+    clearDeepFocusStateFile();
+    console.log(`[deep-focus] CLEANUP (${reason}): Registry, icons, and dirty flag restored.`);
+  }
+
+  deepFocus.stopPacServer();
+  if (!quitting) {
+    try { send('deep-focus-changed', false); } catch {}
+    try { prefsWindow.send('deep-focus-changed', false); } catch {}
+  }
+}
+
+function recoverDirtyDeepFocusOnBoot() {
+  const stale = loadDeepFocusStateFile();
+  if (stale && stale.active) {
+    console.warn('[deep-focus] Dirty flag detected from previous session; restoring OS state...');
+    restoreDeepFocusRegistrySync(stale);
+    clearDeepFocusStateFile();
+    try { features.set({ deepFocus: false }); } catch {}
+    return true;
+  }
+  return false;
+}
 
 function getRunningApps() {
   return new Promise((resolve) => {
@@ -1128,26 +1387,73 @@ ipcMain.handle('focus-shield-get', () => focusShieldConfig);
 ipcMain.handle('focus-shield-set', (_e, cfg) => {
   focusShieldConfig = Object.assign(focusShieldConfig, cfg);
   settings.save('focus-shield.json', focusShieldConfig);
+  deepFocus.setBlockedDomains(focusShieldConfig.blacklist);
   return focusShieldConfig;
 });
 ipcMain.handle('running-apps-get', () => getRunningApps());
 
-ipcMain.handle('set-deep-focus', (_e, enabled) => {
-  deepFocusActive = !!enabled;
-  if (deepFocusActive) {
-    deepFocus.startPacServer();
-    setTimeout(() => {
-      mediaWrite('pac-on http://127.0.0.1:28472/blocker.pac');
-      mediaWrite('hide-desktop-icons');
-    }, 150);
-    console.log('[deep-focus] ACTIVATED: Desktop icons hidden, PAC blocker active.');
-  } else {
-    mediaWrite('pac-off');
-    mediaWrite('show-desktop-icons');
-    setTimeout(() => deepFocus.stopPacServer(), 400);
-    console.log('[deep-focus] DEACTIVATED: Rollback complete.');
+let deepFocusBusy = false;
+ipcMain.handle('set-deep-focus', async (_e, enabled) => {
+  const target = !!enabled;
+  if (!target) {
+    cleanupDeepFocus('user-disable', false);
+    return { ok: true, active: false };
   }
-  return deepFocusActive;
+  if (deepFocusActive) {
+    return { ok: true, active: true };
+  }
+  if (deepFocusBusy) {
+    return { ok: false, active: false, code: 'BUSY', error: 'Deep Focus activation already in progress' };
+  }
+  deepFocusBusy = true;
+  try {
+    // Capture clean baseline BEFORE touching registry or listening
+    const existing = loadDeepFocusStateFile();
+    const baseline = (existing && existing.active) ? existing : readDeepFocusBaselineSync();
+
+    const listenRes = await deepFocus.startPacServer(focusShieldConfig.blacklist);
+    if (!listenRes || !listenRes.ok) {
+      deepFocusActive = false;
+  syncHelperNotificationPolicy();
+      console.error(`[deep-focus] Activation aborted: PAC port ${deepFocus.PAC_PORT} unavailable (${listenRes?.code || 'ERR'}): ${listenRes?.error || ''}`);
+      return {
+        ok: false,
+        active: false,
+        code: listenRes?.code || 'PAC_LISTEN_FAILED',
+        error: listenRes?.error || `Port ${deepFocus.PAC_PORT} busy`,
+      };
+    }
+
+    const helperOk = mediaWrite(`pac-on ${deepFocus.PAC_URL}`);
+    if (!helperOk) {
+      deepFocus.stopPacServer();
+      clearDeepFocusStateFile();
+      deepFocusActive = false;
+  syncHelperNotificationPolicy();
+      return { ok: false, active: false, code: 'HELPER_UNAVAILABLE', error: 'Helper bridge unavailable' };
+    }
+    mediaWrite('hide-desktop-icons');
+
+    saveDeepFocusStateFile({
+      active: true,
+      pacPort: deepFocus.PAC_PORT,
+      pacUrl: deepFocus.PAC_URL,
+      hasAutoConfig: !!baseline.hasAutoConfig,
+      autoConfigUrl: baseline.autoConfigUrl || '',
+      hasHideIcons: !!baseline.hasHideIcons,
+      hideIcons: Number.isFinite(Number(baseline.hideIcons)) ? Number(baseline.hideIcons) : 0,
+      startedAt: Date.now(),
+    });
+
+    deepFocusActive = true;
+    syncHelperNotificationPolicy();
+    console.log('[deep-focus] ACTIVATED: Verified PAC listener active, dirty-flag written, icons hidden.');
+    try { send('deep-focus-changed', true); } catch {}
+    try { prefsWindow.send('deep-focus-changed', true); } catch {}
+    return { ok: true, active: true };
+  } finally {
+    deepFocusBusy = false;
+  }
 });
 ipcMain.handle('get-deep-focus', () => deepFocusActive);
 
@@ -1161,8 +1467,21 @@ ipcMain.on('focus-mode-active', (_e, active) => {
     if (win && !win.isDestroyed() && win.isFocusable()) win.setFocusable(false);
   }
 });
+ipcMain.on('system-view-state', (_e, st) => {
+  try { system.setViewState?.(st); } catch {}
+});
 ipcMain.on('test-nova-state', (_e, st) => {
-  if (typeof st === 'string' && st.length < 40) send('nova-state', st);
+  if (typeof st !== 'string' || st.length >= 40) return;
+  if (userHidden) {
+    userHidden = false;
+    updateVisibility();
+    notifyGeneral();
+  }
+  if (win && !win.isDestroyed()) {
+    if (!win.isVisible()) win.showInactive();
+    ensureIslandTopmost();
+  }
+  send('nova-state', st);
 });
 ipcMain.on('test-island-notification', (_e, payload) => {
   if (payload && typeof payload === 'object') {
@@ -1213,6 +1532,42 @@ ipcMain.on('activate-notification', async (_e, payload) => {
     .pop();
   const focusCandidates = [appName, aumidBase, msgTitle].filter(Boolean);
   try {
+    if (typeof payload.filePath === 'string' && payload.filePath.trim() && fs.existsSync(payload.filePath.trim())) {
+      await shell.openPath(payload.filePath.trim());
+      return;
+    }
+    const combinedNotifText = `${appName} ${aumid} ${msgTitle} ${payload.message || ''}`;
+    if (/snipping tool|screensketch|screenshot|لقطة شاشة|أداة القصاصة/i.test(combinedNotifText)) {
+      const candidateDirs = [
+        path.join(app.getPath('pictures'), 'Screenshots'),
+        path.join(app.getPath('pictures'), 'Nova Island'),
+      ];
+      let newestFile = '';
+      let newestMtime = 0;
+      for (const d of candidateDirs) {
+        if (!fs.existsSync(d)) continue;
+        try {
+          for (const f of fs.readdirSync(d)) {
+            if (!/\.(png|jpe?g|webp|bmp)$/i.test(f)) continue;
+            const full = path.join(d, f);
+            const st = fs.statSync(full);
+            if (st.isFile() && st.mtimeMs > newestMtime) {
+              newestMtime = st.mtimeMs;
+              newestFile = full;
+            }
+          }
+        } catch {}
+      }
+      if (newestFile) {
+        await shell.openPath(newestFile);
+        return;
+      }
+      const shotsDir = path.join(app.getPath('pictures'), 'Screenshots');
+      if (fs.existsSync(shotsDir)) {
+        await shell.openPath(shotsDir);
+        return;
+      }
+    }
     if (appName.toLowerCase() === 'hypernova' || (payload.test && !aumid)) {
       prefsWindow.open?.();
       return;
@@ -1252,7 +1607,10 @@ ipcMain.on('activate-notification', async (_e, payload) => {
 });
 
 function recordingsDir() {
-  const dir = path.join(app.getPath('documents'), 'HyperNova Recordings');
+  const custom = features.get()?.recordingsDir;
+  const dir = (typeof custom === 'string' && custom.trim())
+    ? custom.trim()
+    : path.join(app.getPath('documents'), 'HyperNova Recordings');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -1288,6 +1646,201 @@ ipcMain.handle('save-recording', (_e, payload) => {
 
 ipcMain.on('open-recordings-dir', () => {
   try { shell.openPath(recordingsDir()); } catch {}
+});
+ipcMain.handle('get-recordings-dir', () => recordingsDir());
+ipcMain.handle('select-recordings-dir', async () => {
+  try {
+    const res = await dialog.showOpenDialog({
+      title: 'اختر مجلد حفظ التسجيلات الصوتية',
+      defaultPath: recordingsDir(),
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (res.canceled || !res.filePaths?.[0]) return { ok: false };
+    const dir = res.filePaths[0];
+    fs.mkdirSync(dir, { recursive: true });
+    features.set({ recordingsDir: dir });
+    send('features', features.get());
+    prefsWindow.send?.('features', features.get());
+    return { ok: true, dir };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+ipcMain.on('open-file-path', (_e, filePath) => {
+  if (typeof filePath === 'string' && filePath.trim() && fs.existsSync(filePath.trim())) {
+    shell.openPath(filePath.trim());
+  }
+});
+ipcMain.on('notif-tone-preview', (_e, tone) => {
+  send('notif-tone-preview', tone || 'chime');
+});
+
+function getNotifHistoryFilePath() {
+  return path.join(app.getPath('userData'), 'notifications-history.txt');
+}
+
+function formatNotifLogLine(item) {
+  const ts = Number(item?.ts) || Date.now();
+  const d = new Date(ts);
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const appName = String(item?.app || 'Windows').replace(/[\r\n]+/g, ' ').trim();
+  const title = String(item?.title || '').replace(/[\r\n]+/g, ' ').trim();
+  const message = String(item?.message || '').replace(/[\r\n]+/g, ' ').trim();
+  const body = [title, message].filter(Boolean).join(' — ') || 'Notification';
+  return `[${stamp}] [${appName}] ${body}`;
+}
+
+function ensureNotifHistoryFileHeader(filePath) {
+  if (fs.existsSync(filePath)) return;
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, '\uFEFF# HyperNova Notifications History\r\n# Automatically archived locally\r\n\r\n', 'utf8');
+}
+
+let lastLoggedNotifSig = '';
+ipcMain.on('notif-history-append', (_e, item) => {
+  if (!item || typeof item !== 'object') return;
+  try {
+    const line = formatNotifLogLine(item);
+    const sig = `${item.app || ''}|${item.title || ''}|${item.message || ''}|${Math.floor((Number(item.ts) || Date.now()) / 2000)}`;
+    if (sig === lastLoggedNotifSig) return;
+    lastLoggedNotifSig = sig;
+    const filePath = getNotifHistoryFilePath();
+    ensureNotifHistoryFileHeader(filePath);
+    fs.appendFileSync(filePath, `${line}\r\n`, 'utf8');
+  } catch (err) {
+    console.error('[notif-history-append]', err.message);
+  }
+});
+
+ipcMain.on('notif-history-seed', (_e, items) => {
+  if (!Array.isArray(items) || !items.length) return;
+  try {
+    const filePath = getNotifHistoryFilePath();
+    if (fs.existsSync(filePath)) return;
+    ensureNotifHistoryFileHeader(filePath);
+    const lines = [...items].reverse().map(formatNotifLogLine).join('\r\n');
+    if (lines) fs.appendFileSync(filePath, `${lines}\r\n`, 'utf8');
+  } catch (err) {
+    console.error('[notif-history-seed]', err.message);
+  }
+});
+
+ipcMain.handle('notif-history-open', async (_e, currentItems) => {
+  try {
+    const filePath = getNotifHistoryFilePath();
+    ensureNotifHistoryFileHeader(filePath);
+    if (Array.isArray(currentItems) && currentItems.length) {
+      const existing = fs.readFileSync(filePath, 'utf8');
+      if (!existing.includes('] [')) {
+        const lines = [...currentItems].reverse().map(formatNotifLogLine).join('\r\n');
+        if (lines) fs.appendFileSync(filePath, `${lines}\r\n`, 'utf8');
+      }
+    }
+    const err = await shell.openPath(filePath);
+    return { ok: !err, path: filePath, error: err || '' };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('notif-history-clear-file', async () => {
+  try {
+    const filePath = getNotifHistoryFilePath();
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, '\uFEFF# HyperNova Notifications History\r\n# Cleared by user\r\n\r\n', 'utf8');
+    lastLoggedNotifSig = '';
+    return { ok: true, path: filePath };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+let pickerWin = null;
+ipcMain.handle('pick-color', async () => {
+  if (process.platform !== 'win32') return { ok: false, error: 'unsupported' };
+  if (pickerWin && !pickerWin.isDestroyed()) {
+    pickerWin.focus();
+    return { ok: false, error: 'busy' };
+  }
+  const tmpFile = path.join(os.tmpdir(), `hypernova-picker-${Date.now()}.png`);
+  let hid = false;
+  try {
+    if (win && !win.isDestroyed()) {
+      win.setOpacity(0);
+      hid = true;
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    const psCmd = `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap($b.Width,$b.Height); $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $bmp.Save('${tmpFile.replace(/'/g, "''")}',[System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose();`;
+    await new Promise((resolve, reject) => {
+      const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCmd], { windowsHide: true });
+      ps.on('error', reject);
+      ps.on('exit', (code) => (code === 0 && fs.existsSync(tmpFile) ? resolve() : reject(new Error(`exit ${code}`))));
+    });
+    const dataUrl = `data:image/png;base64,${fs.readFileSync(tmpFile).toString('base64')}`;
+    try { fs.unlinkSync(tmpFile); } catch {}
+    if (hid && win && !win.isDestroyed()) {
+      win.setOpacity(1);
+      hid = false;
+    }
+    const disp = screen.getPrimaryDisplay();
+    const { x, y, width, height } = disp.bounds;
+    return await new Promise((resolve) => {
+      let settled = false;
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        ipcMain.removeListener('color-picker-done', onDone);
+        ipcMain.removeListener('color-picker-cancel', onCancel);
+        if (pickerWin && !pickerWin.isDestroyed()) {
+          try { pickerWin.close(); } catch {}
+        }
+        pickerWin = null;
+        resolve(val);
+      };
+      const onDone = (_ev, res) => {
+        if (res?.hex) {
+          try { clipboard.writeText(res.hex); } catch {}
+          finish({ ok: true, hex: res.hex, rgb: res.rgb || '' });
+        } else {
+          finish({ ok: false, canceled: true });
+        }
+      };
+      const onCancel = () => finish({ ok: false, canceled: true });
+      ipcMain.on('color-picker-done', onDone);
+      ipcMain.on('color-picker-cancel', onCancel);
+      pickerWin = new BrowserWindow({
+        x, y, width, height,
+        frame: false,
+        transparent: true,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        resizable: false,
+        movable: false,
+        fullscreenable: false,
+        hasShadow: false,
+        webPreferences: {
+          preload: path.join(__dirname, 'picker-preload.js'),
+          contextIsolation: true,
+          nodeIntegration: false,
+        },
+      });
+      pickerWin.setAlwaysOnTop(true, 'screen-saver');
+      pickerWin.loadFile(path.join(__dirname, 'color-picker.html'));
+      pickerWin.webContents.once('did-finish-load', () => {
+        if (pickerWin && !pickerWin.isDestroyed()) {
+          pickerWin.webContents.send('picker-init', { dataUrl, lang: features.get().appLang });
+          pickerWin.focus();
+        }
+      });
+      pickerWin.on('closed', () => finish({ ok: false, canceled: true }));
+    });
+  } catch (err) {
+    try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch {}
+    return { ok: false, error: err.message };
+  } finally {
+    if (hid && win && !win.isDestroyed()) win.setOpacity(1);
+  }
 });
 ipcMain.on('launch-system-tool', (_e, tool) => {
   if (process.platform !== 'win32') return;
@@ -1398,6 +1951,7 @@ ipcMain.on('general-set', (_e, key, value) => {
     updateVisibility();
   } else if (key === 'vertical') setVertical(on);
   else if (key === 'startWithWindows') setStartWithWindows(on);
+  else if (key === 'skipTaskbar') features.set({ skipTaskbar: on });
   else if (key === 'resetPosition') resetPosition();
   notifyGeneral();
 });
@@ -1431,7 +1985,13 @@ features.onChange((f) => {
   }
   send('features', f);
   prefsWindow.send('features', f);
-  if (win && !win.isDestroyed()) win.setSkipTaskbar(f.skipTaskbar !== false);
+  const nextSkip = f.skipTaskbar !== false;
+  if (win && !win.isDestroyed() && nextSkip !== lastSkipTaskbar) {
+    lastSkipTaskbar = nextSkip;
+    win.setSkipTaskbar(nextSkip);
+    ensureIslandTopmost();
+  }
+  layout();
   syncHelperNotificationPolicy();
   downloads.setEnabled(f.downloads);
   privacy.setEnabled(f.privacyDots);
@@ -1500,12 +2060,21 @@ function migrateStartup() {
 }
 
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
+  const recoveredDirtyFocus = recoverDirtyDeepFocusOnBoot();
   migrateStartup();
   if (process.argv.includes('--setup')) runSetup();
   if (process.argv.includes('--prefs') || process.argv.includes('--settings')) prefsWindow.open();
   createWindow();
   buildTray();
   startMedia();
+  if (recoveredDirtyFocus) {
+    setTimeout(() => {
+      try {
+        send('deep-focus-recovered', true);
+      } catch {}
+    }, 1800);
+  }
   system.start(send);
   prayer.start(send, system.getLocation);
   downloads.start(send, features.get().downloads);
@@ -1517,15 +2086,11 @@ app.whenReady().then(() => {
     prefsWindow.send(ch, data);
   });
   apps.init(async () => send('apps', await apps.list()));
-  setInterval(pollCursor, 40);
+  schedulePollCursor();
   scheduleCapture(300);
   const okI = globalShortcut.register('CommandOrControl+Alt+I', () => {
     console.log('[shortcut] Ctrl+Alt+I fired');
-    userHidden = false;
-    if (win) {
-      if (!win.isVisible()) win.show();
-      win.focus();
-    }
+    revealIsland(false);
     send('toggle');
   });
   const okS = globalShortcut.register('CommandOrControl+Alt+S', () => {
@@ -1533,63 +2098,82 @@ app.whenReady().then(() => {
   });
   const okF = globalShortcut.register('CommandOrControl+Alt+F', () => {
     console.log('[shortcut] Ctrl+Alt+F fired');
-    userHidden = false;
-    if (win) {
-      if (!win.isVisible()) win.show();
-      win.focus();
-    }
+    revealIsland(false);
     send('focus-toggle');
   });
+  const openSpotlightFromShortcut = () => {
+    revealIsland(true);
+    send('open-spotlight');
+  };
   const okSpot = globalShortcut.register('Alt+Space', () => {
     console.log('[shortcut] Alt+Space fired');
-    if (userHidden) { userHidden = false; updateVisibility(); notifyGeneral(); }
-    if (win && !win.isDestroyed()) {
-      if (!win.isVisible()) win.show();
-      focusInputActive = true;
-      win.setFocusable(true);
-      try { app.focus({ steal: true }); } catch {}
-      win.focus();
-    }
-    send('open-spotlight');
+    openSpotlightFromShortcut();
   });
   if (!okSpot) {
-    console.warn('[shortcut] Alt+Space taken by another app; registering Ctrl+Alt+Space fallback');
-    globalShortcut.register('CommandOrControl+Alt+Space', () => {
-      if (userHidden) { userHidden = false; updateVisibility(); notifyGeneral(); }
-      if (win && !win.isDestroyed()) {
-        if (!win.isVisible()) win.show();
-        focusInputActive = true;
-        win.setFocusable(true);
-        try { app.focus({ steal: true }); } catch {}
-        win.focus();
-      }
-      send('open-spotlight');
-    });
+    log.info('[shortcut] Alt+Space taken by another app; registering Ctrl+Alt+Space fallback');
+    globalShortcut.register('CommandOrControl+Alt+Space', openSpotlightFromShortcut);
   }
   console.log(`[shortcut] Registration results - Ctrl+Alt+I: ${okI}, Ctrl+Alt+S: ${okS}, Ctrl+Alt+F: ${okF}, Alt+Space: ${okSpot}`);
+  const shortcutConflicts = [];
+  if (!okI) shortcutConflicts.push('Ctrl+Alt+I');
+  if (!okS) shortcutConflicts.push('Ctrl+Alt+S');
+  if (!okF) shortcutConflicts.push('Ctrl+Alt+F');
+  if (!okSpot && !globalShortcut.isRegistered('CommandOrControl+Alt+Space')) shortcutConflicts.push('Alt+Space');
+  if (shortcutConflicts.length) {
+    console.warn('[shortcut] Conflict detected for:', shortcutConflicts.join(', '));
+    setTimeout(() => {
+      try { send('shortcut-conflict', shortcutConflicts); } catch {}
+    }, 2500);
+  }
   screen.on('display-metrics-changed', () => layout());
   screen.on('display-added', () => layout());
   screen.on('display-removed', () => layout());
 
+  try {
+    powerMonitor.on('shutdown', () => {
+      quitting = true;
+      cleanupDeepFocus('session-end', true);
+    });
+  } catch {}
 });
 
-app.on('before-quit', () => {
+function handleProcessExitCleanup(reason) {
   quitting = true;
-  globalShortcut.unregisterAll();
+  try { globalShortcut.unregisterAll(); } catch {}
+  cleanupDeepFocus(reason, true);
   if (media && !media.killed) {
-    mediaWrite('notif-capture-off');
+    try { mediaWrite('notif-capture-off'); } catch {}
     try { if (media.stdin && media.stdin.writable) media.stdin.end(); } catch {}
     const k = setTimeout(() => { try { media.kill(); } catch {} }, 350);
     if (k.unref) k.unref();
   }
+}
+
+app.on('before-quit', () => {
+  handleProcessExitCleanup('before-quit');
+});
+
+app.on('will-quit', () => {
+  cleanupDeepFocus('will-quit', true);
 });
 
 app.on('window-all-closed', (e) => {
   if (e && typeof e.preventDefault === 'function') e.preventDefault();
 });
 
+process.on('SIGINT', () => {
+  handleProcessExitCleanup('SIGINT');
+  try { app.quit(); } catch { process.exit(0); }
+});
+
+process.on('SIGTERM', () => {
+  handleProcessExitCleanup('SIGTERM');
+  try { app.quit(); } catch { process.exit(0); }
+});
+
 process.on('uncaughtException', (err) => {
   console.error('[UNCAUGHT_EXCEPTION]', err);
+  cleanupDeepFocus('uncaughtException', true);
 });
 
 process.on('unhandledRejection', (reason) => {

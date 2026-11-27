@@ -31,7 +31,7 @@ module.exports = function registerTier3(harness) {
       const audioJs = fs.readFileSync(path.join(ROOT_DIR, 'views', 'audio-haptics.js'), 'utf8');
 
       // Audio is gated on notifSound
-      harness.assertMatch(rendererJs, /if\s*\(feat\(['"]notifSound['"]\)\)\s*\{[\s\S]*?playGentleChime/, 'Gentle chime only plays when notifSound is enabled');
+      harness.assertMatch(rendererJs, /if\s*\(feat\(['"]notifSound['"]\)[^\n{]*\)\s*\{[\s\S]*?playGentleChime/, 'Gentle chime only plays when notifSound is enabled');
       // Duration works independently
       harness.assertMatch(rendererJs, /notifTotalMs/, 'Duration countdown proceeds regardless of sound state');
     });
@@ -70,7 +70,7 @@ module.exports = function registerTier3(harness) {
 
       harness.assertMatch(prefsHtml, /btn-lang-ar/, 'AR button exists');
       harness.assertMatch(prefsHtml, /btn-lang-en/, 'EN button exists');
-      harness.assertMatch(prefsCss, /\.island-size-grid/, 'Compact grid styled');
+      harness.assertMatch(prefsCss, /\.island-size-grid|\.tools-pin-grid|\.seg-choice/, 'Compact grid styled');
     });
 
     // F-PAIR-07: F7 + F8

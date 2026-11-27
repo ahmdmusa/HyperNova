@@ -17,7 +17,7 @@
     if (typeof m.kl === 'number' && m.kl > 0) {
       // with per-app layouts, switching windows also changes the layout: only real switches count
       if (lastKl !== null && m.kl !== lastKl && proc === lastProc && feat('kbdToast')) {
-        const [name, badge] = LANGS[m.kl & 0x3ff] || [`0x${m.kl.toString(16)}`, '⌨'];
+        const [name, badge] = LANGS[m.kl & 0x3ff] || [`0x${m.kl.toString(16)}`, 'KB'];
         showToast('kbd', name, badge, 0, 1400);
       }
       lastKl = m.kl;

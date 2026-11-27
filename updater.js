@@ -13,6 +13,28 @@ let ready = null; // version downloaded and waiting for a restart
 let timer = null;
 let send = () => {};
 
+let lastErrKey = '';
+let lastErrAt = 0;
+
+function formatUpdateError(err) {
+  const raw = String(err?.message || err || 'unknown error').split(/\r?\n/)[0].trim();
+  if (/Cannot find latest\.yml|HttpError:\s*404/i.test(raw)) {
+    return 'no published update manifest (404 latest.yml)';
+  }
+  return raw.slice(0, 180);
+}
+
+function logUpdateIssue(prefix, err) {
+  const msg = formatUpdateError(err);
+  if (msg === 'no published update manifest (404 latest.yml)') return;
+  if (/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_IO_SUSPENDED|ERR_NETWORK_CHANGED|ERR_NAME_NOT_RESOLVED|ERR_CONNECTION_TIMED_OUT/i.test(msg)) return;
+  const now = Date.now();
+  if (msg === lastErrKey && now - lastErrAt < 30 * 60 * 1000) return;
+  lastErrKey = msg;
+  lastErrAt = now;
+  log.info(`${prefix}: ${msg}`);
+}
+
 function check() {
   if (!enabled || !updater) return;
   // a ready update is offered again on every check until it is installed
@@ -20,7 +42,7 @@ function check() {
     send('update', { version: ready });
     return;
   }
-  updater.checkForUpdates().catch((err) => log.info(`update check failed: ${err.message}`));
+  updater.checkForUpdates().catch((err) => logUpdateIssue('update check failed', err));
 }
 
 function start(sendFn, on) {
@@ -36,7 +58,7 @@ function start(sendFn, on) {
     log.info(`update ${i.version} ready`);
     send('update', { version: ready });
   });
-  updater.on('error', (err) => log.info(`update error: ${err.message}`));
+  updater.on('error', (err) => logUpdateIssue('update error', err));
   setEnabled(on);
 }
 

@@ -36,6 +36,13 @@
     setTimeout(() => { if (!current) classes(false, s); }, 420);
   }
 
+  const BADGE_SVG = {
+    gold: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+    water: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>',
+    focus: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>',
+    coral: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  };
+
   window.playScene = (s) => {
     if (anchor.vertical) return false; // no room beside a side-docked island
     current = s;
@@ -43,7 +50,13 @@
     card.className = `scene-card ${s.tone || 'gold'}`;
     card.lang = s.lang || 'en';
     card.dir = s.lang === 'ar' ? 'rtl' : 'ltr';
-    $('#sc-badge').textContent = s.badge || '';
+    const badgeEl = $('#sc-badge');
+    if (badgeEl) {
+      badgeEl.innerHTML = '';
+      const ico = s.iconSvg || BADGE_SVG[s.tone || 'gold'] || '';
+      if (ico) badgeEl.insertAdjacentHTML('beforeend', ico);
+      badgeEl.appendChild(document.createTextNode(String(s.badge || '').trim()));
+    }
     const title = $('#sc-title');
     title.textContent = s.title || '';
     title.classList.toggle('quran', !!s.quran);

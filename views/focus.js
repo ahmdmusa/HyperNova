@@ -1,13 +1,18 @@
 // ==========================================================================
 // NeuroFocus Engine for Nova Island
-// ADHD Executive-Function / Single-Step Focus Companion
+// Executive Focus & Single-Step Execution Companion
 // ==========================================================================
 (() => {
   const bridge = window.nova;
   const STORAGE_KEY = 'neurofocus_state';
   const SETTINGS_KEY = 'neurofocus_settings';
+  const IDEAS_STORAGE_KEY = 'hypernova_ideas';
+  const PLAY_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+  const PAUSE_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+  const CLOCK_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
+  const COFFEE_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>';
 
-  // Fallback heuristic database for Egyptian Arabic ADHD task decomposition
+  // Fallback heuristic database for Egyptian Arabic task decomposition
   const HEURISTIC_TEMPLATES = [
     {
       keywords: ['مذاكر', 'محاضر', 'درس', 'امتحان', 'كتاب', 'اقرأ', 'شابتر'],
@@ -192,6 +197,15 @@
     }
   }
 
+  function normalizeStepCategory(rawCat) {
+    const c = String(rawCat || '').trim().toLowerCase();
+    if (!c) return 'work';
+    if (c.includes('project') || c.includes('مشاريع') || c.includes('مشروع')) return 'project';
+    if (c.includes('urgent') || c.includes('عاجل')) return 'urgent';
+    if (c.includes('personal') || c.includes('شخصي')) return 'personal';
+    return 'work';
+  }
+
   // Deconstruction engine: Gemini AI with robust offline heuristics fallback
   async function deconstructTask(title, deadline = 'اليوم') {
     title = (title || '').trim();
@@ -209,20 +223,25 @@
             title,
             deadline,
             steps: res.data.map((st, i) => ({
-              id: i + 1,
+              id: st.id || (i + 1),
               title: st.title,
-              duration: st.duration || 5,
+              category: normalizeStepCategory(st.category),
+              duration: st.duration || 10,
               completed: false,
-              subSteps: [
-                { id: 1, text: 'ابدأ بالتحضير الأولي للخطوة', done: false },
-                { id: 2, text: 'نفذ الجزء المباشر', done: false }
-              ]
+              subSteps: Array.isArray(st.subSteps) ? st.subSteps.map((sub, si) => ({
+                id: si + 1,
+                text: typeof sub === 'string' ? sub : (sub?.text || ''),
+                done: !!(sub && sub.done),
+              })).filter((sub) => sub.text) : []
             })),
             activeStepIndex: 0,
             createdAt: Date.now()
           };
         } else if (res && !res.ok) {
           console.warn('[Focus] AI breakdown returned error, degrading gracefully:', res.error?.message);
+          if (res.error?.code !== 'NO_KEY' && typeof showToast === 'function') {
+            showToast('ai-err', 'Gemini AI', res.error?.message || 'تعذر تفكيك المهمة عبر Gemini', 0, 4500);
+          }
         }
       } catch (aiErr) {
         console.warn('[Focus] AI bridge breakdown error, falling back to heuristics:', aiErr);
@@ -279,8 +298,13 @@
     };
   }
 
-  // Audio chimes
+  // Audio chimes (always honor features.focusSound)
+  function isFocusSoundEnabled() {
+    return window.state?.features?.focusSound !== false;
+  }
+
   function playSuccessChime() {
+    if (!isFocusSoundEnabled()) return;
     try {
       if (typeof playTones === 'function') {
         playTones([[0, 523.25], [0.15, 659.25], [0.3, 783.99], [0.45, 1046.50]], { peak: 0.3, decay: 0.4 });
@@ -289,6 +313,7 @@
   }
 
   function playUnstickChime() {
+    if (!isFocusSoundEnabled()) return;
     try {
       if (typeof playTones === 'function') {
         playTones([[0, 440], [0.18, 554.37]], { peak: 0.25, decay: 0.35 });
@@ -297,6 +322,7 @@
   }
 
   function playSubstepTick() {
+    if (!isFocusSoundEnabled()) return;
     try {
       if (typeof playTones === 'function') {
         playTones([[0, 880]], { peak: 0.15, decay: 0.08 });
@@ -354,8 +380,12 @@
           if (task) {
             focusState.task = task;
             focusState.active = true;
-            // Auto start Pomodoro work timer on task start
-            startPomodoro();
+            const firstStep = task.steps?.[0];
+            if (firstStep) {
+              startFocusSession(firstStep, { isTwoMin: false, keepClosed: true });
+            } else {
+              startPomodoro();
+            }
             saveState();
             updateUI();
             if (typeof render === 'function') render();
@@ -430,32 +460,8 @@
       });
     }
 
-    // Dashboard controls & whole box click
-    const dashDeepToggle = $('#nf-dash-deep-toggle');
-    const deepBox = $('.nf-deep-focus-box');
-    function toggleDeep() {
-      const next = !dashDeepToggle?.classList.contains('on');
-      dashDeepToggle?.classList.toggle('on', next);
-      dashDeepToggle?.setAttribute('aria-checked', String(next));
-      setDeepFocus(next);
-    }
-    if (dashDeepToggle) {
-      dashDeepToggle.classList.toggle('on', !!focusState.deepFocus);
-      dashDeepToggle.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleDeep();
-      });
-    }
-    if (deepBox) {
-      deepBox.style.cursor = 'pointer';
-      deepBox.addEventListener('click', (e) => {
-        if (e.target !== dashDeepToggle && !e.target.closest('#nf-dash-deep-toggle')) {
-          toggleDeep();
-        }
-      });
-    }
+    // Focus dashboard & Deep Focus controls are wired in initUI below once elements initialize.
 
-    
     if (omniboxInput) {
       omniboxInput.addEventListener('pointerdown', () => {
         bridge?.focusInput?.(true);
@@ -470,22 +476,57 @@
     // NEUROFOCUS ROADMAP SUITE IMPLEMENTATION
     // ==========================================
 
-    // 1. Audio Soundscape Synthesizer (Web Audio API - Brown Noise & Gentle Rain)
+    // 1. Audio Soundscape Synthesizer (Web Audio API - stereo 10s crossfaded organic naturescapes)
     let audioCtx = null;
     let currentNoiseNode = null;
+    let birdInterval = null;
+    let activeAudioNodes = [];
 
     function stopFocusAudio() {
+      if (birdInterval) {
+        clearInterval(birdInterval);
+        birdInterval = null;
+      }
       if (currentNoiseNode) {
         try { currentNoiseNode.stop(); } catch {}
         try { currentNoiseNode.disconnect(); } catch {}
         currentNoiseNode = null;
       }
+      while (activeAudioNodes.length) {
+        const node = activeAudioNodes.pop();
+        try { if (typeof node.stop === 'function') node.stop(); } catch {}
+        try { node.disconnect(); } catch {}
+      }
     }
 
-    let birdInterval = null;
+    function applySeamlessLoopFade(data, fadeSamples) {
+      const len = data.length - fadeSamples;
+      if (len <= fadeSamples || fadeSamples <= 0) return data.subarray(0, Math.max(1, len));
+      for (let i = 0; i < fadeSamples; i++) {
+        const a = i / fadeSamples;
+        data[i] = data[i] * a + data[len + i] * (1 - a);
+      }
+      return data.subarray(0, len);
+    }
+
+    function makePinkGenerator() {
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      return () => {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + w * 0.0555179;
+        b1 = 0.99332 * b1 + w * 0.0750759;
+        b2 = 0.96900 * b2 + w * 0.1538520;
+        b3 = 0.86650 * b3 + w * 0.3104856;
+        b4 = 0.55000 * b4 + w * 0.5329522;
+        b5 = -0.7616 * b5 - w * 0.0168980;
+        const p = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+        b6 = w * 0.115926;
+        return p;
+      };
+    }
+
     function playFocusAudio(type) {
       stopFocusAudio();
-      if (birdInterval) { clearInterval(birdInterval); birdInterval = null; }
       if (!type || type === 'none') return;
 
       try {
@@ -496,90 +537,208 @@
           audioCtx.resume();
         }
 
-        const bufferSize = audioCtx.sampleRate * 2;
-        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-        const data = buffer.getChannelData(0);
+        const sr = audioCtx.sampleRate;
+        const seconds = 10;
+        const bufferSize = sr * seconds;
+        const fadeSamples = Math.min(Math.floor(sr * 0.28), Math.floor(bufferSize / 6));
+        const rawL = new Float32Array(bufferSize + fadeSamples);
+        const rawR = new Float32Array(bufferSize + fadeSamples);
+
+        const pinkL = makePinkGenerator();
+        const pinkR = makePinkGenerator();
 
         if (type === 'brown') {
-          let lastOut = 0.0;
-          for (let i = 0; i < bufferSize; i++) {
-            const white = Math.random() * 2 - 1;
-            lastOut = (lastOut + (0.02 * white)) / 1.02;
-            data[i] = lastOut * 3.5;
+          let lastL = 0, lastR = 0;
+          for (let i = 0; i < rawL.length; i++) {
+            lastL = lastL * 0.995 + (Math.random() * 2 - 1) * 0.032;
+            lastR = lastR * 0.995 + (Math.random() * 2 - 1) * 0.032;
+            rawL[i] = Math.max(-0.9, Math.min(0.9, lastL * 1.45));
+            rawR[i] = Math.max(-0.9, Math.min(0.9, lastR * 1.45));
           }
         } else if (type === 'rain') {
-          let b0 = 0, b1 = 0, b2 = 0;
-          for (let i = 0; i < bufferSize; i++) {
-            const white = Math.random() * 2 - 1;
-            b0 = 0.99886 * b0 + white * 0.0555179;
-            b1 = 0.99332 * b1 + white * 0.0750759;
-            b2 = 0.96900 * b2 + white * 0.1538520;
-            data[i] = (b0 + b1 + b2 + white * 0.1) * 0.22;
+          let brL = 0, brR = 0;
+          for (let i = 0; i < rawL.length; i++) {
+            const wL = Math.random() * 2 - 1;
+            const wR = Math.random() * 2 - 1;
+            brL = brL * 0.992 + wL * 0.04;
+            brR = brR * 0.992 + wR * 0.04;
+            rawL[i] = pinkL() * 0.52 + brL * 0.35;
+            rawR[i] = pinkR() * 0.52 + brR * 0.35;
+          }
+          // Add subtle natural stereo raindrop foliage taps across the 10s bed
+          const dropCount = 150;
+          for (let d = 0; d < dropCount; d++) {
+            const start = Math.floor(Math.random() * rawL.length);
+            const freq = 750 + Math.random() * 1150;
+            const decaySec = 0.014 + Math.random() * 0.024;
+            const dropLen = Math.floor(sr * decaySec * 3.5);
+            const amp = 0.022 + Math.random() * 0.045;
+            const pan = Math.random();
+            const gL = amp * (1 - pan * 0.65);
+            const gR = amp * (0.35 + pan * 0.65);
+            for (let k = 0; k < dropLen; k++) {
+              const idx = (start + k) % rawL.length;
+              const env = Math.exp(-k / (sr * decaySec));
+              const sample = Math.sin((2 * Math.PI * freq * k) / sr) * env * (0.7 + 0.3 * Math.cos(k * 0.03));
+              rawL[idx] += sample * gL;
+              rawR[idx] += sample * gR;
+            }
           }
         } else if (type === 'nature' || type === 'fajr') {
-          // Soft dawn/nature breeze (filtered warm pink noise)
-          let b0 = 0, b1 = 0;
-          for (let i = 0; i < bufferSize; i++) {
-            const white = Math.random() * 2 - 1;
-            b0 = 0.997 * b0 + white * 0.05;
-            b1 = 0.99 * b1 + white * 0.06;
-            data[i] = (b0 + b1) * 0.2;
+          // Stereo forest brook + organically breathing canopy leaf breeze
+          let streamL = 0, streamR = 0;
+          let midL = 0, midR = 0;
+          const totalLen = rawL.length;
+          for (let i = 0; i < totalLen; i++) {
+            const tNorm = i / totalLen;
+            const breezeEnv = 0.62 + 0.24 * Math.sin(2 * Math.PI * tNorm * 1) + 0.14 * Math.sin(2 * Math.PI * tNorm * 2 + 1.1);
+            const pL = pinkL();
+            const pR = pinkR();
+            streamL = streamL * 0.97 + pL * 0.12;
+            streamR = streamR * 0.97 + pR * 0.12;
+            midL = midL * 0.65 + (pL - streamL) * 0.35;
+            midR = midR * 0.65 + (pR - streamR) * 0.35;
+            const waterBed = type === 'fajr' ? 0.55 : 0.72;
+            rawL[i] = streamL * waterBed + midL * breezeEnv * 0.42;
+            rawR[i] = streamR * waterBed + midR * breezeEnv * 0.42;
           }
-          // Periodic gentle bird chirps
-          birdInterval = setInterval(() => {
-            if (!audioCtx || audioCtx.state !== 'running') return;
-            try {
-              const osc = audioCtx.createOscillator();
-              const oscGain = audioCtx.createGain();
-              osc.type = 'sine';
-              const baseFreq = type === 'fajr' ? 2400 : 2800;
-              osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
-              osc.frequency.exponentialRampToValueAtTime(baseFreq + 600, audioCtx.currentTime + 0.08);
-              osc.frequency.exponentialRampToValueAtTime(baseFreq - 200, audioCtx.currentTime + 0.18);
-              oscGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-              oscGain.gain.linearRampToValueAtTime(0.04, audioCtx.currentTime + 0.05);
-              oscGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
-              osc.connect(oscGain);
-              oscGain.connect(audioCtx.destination);
-              osc.start();
-              osc.stop(audioCtx.currentTime + 0.28);
-            } catch {}
-          }, 3500 + Math.random() * 4000);
         } else if (type === 'night') {
-          // Quiet night deep ambiance
-          let lastOut = 0.0;
-          for (let i = 0; i < bufferSize; i++) {
-            const white = Math.random() * 2 - 1;
-            lastOut = (lastOut + (0.015 * white)) / 1.015;
-            data[i] = lastOut * 2.2;
+          let brL = 0, brR = 0;
+          for (let i = 0; i < rawL.length; i++) {
+            brL = brL * 0.996 + (Math.random() * 2 - 1) * 0.024;
+            brR = brR * 0.996 + (Math.random() * 2 - 1) * 0.024;
+            rawL[i] = brL * 0.9 + pinkL() * 0.18;
+            rawR[i] = brR * 0.9 + pinkR() * 0.18;
           }
         } else if (type === 'library') {
-          // Cozy quiet room acoustics
-          let b0 = 0;
-          for (let i = 0; i < bufferSize; i++) {
-            const white = Math.random() * 2 - 1;
-            b0 = 0.995 * b0 + white * 0.04;
-            data[i] = b0 * 0.25;
+          let rL = 0, rR = 0;
+          for (let i = 0; i < rawL.length; i++) {
+            rL = rL * 0.985 + pinkL() * 0.08;
+            rR = rR * 0.985 + pinkR() * 0.08;
+            rawL[i] = rL * 0.65;
+            rawR[i] = rR * 0.65;
           }
         }
+
+        const loopedL = applySeamlessLoopFade(rawL, fadeSamples);
+        const loopedR = applySeamlessLoopFade(rawR, fadeSamples);
+        const buffer = audioCtx.createBuffer(2, loopedL.length, sr);
+        buffer.getChannelData(0).set(loopedL);
+        buffer.getChannelData(1).set(loopedR);
 
         const noiseSource = audioCtx.createBufferSource();
         noiseSource.buffer = buffer;
         noiseSource.loop = true;
 
+        const hipass = audioCtx.createBiquadFilter();
+        hipass.type = 'highpass';
+        hipass.frequency.value = type === 'brown' ? 36 : type === 'night' ? 45 : 70;
+
         const filter = audioCtx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.value = type === 'brown' ? 380 : type === 'night' ? 240 : type === 'library' ? 320 : 700;
+        filter.Q.value = 0.5;
+        filter.frequency.value =
+          type === 'brown' ? 380 :
+          type === 'night' ? 260 :
+          type === 'library' ? 360 :
+          type === 'fajr' ? 680 :
+          type === 'nature' ? 920 : 1450;
 
-        const gain = audioCtx.createGain();
-        gain.gain.value = type === 'fajr' ? 0.09 : type === 'nature' ? 0.11 : 0.14;
+        // Subtle slow organic cutoff modulation for living air movement
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        lfo.frequency.value = type === 'fajr' ? 0.06 : 0.09;
+        lfoGain.gain.value = type === 'nature' ? 220 : type === 'rain' ? 180 : 60;
+        lfo.connect(lfoGain);
+        lfoGain.connect(filter.frequency);
+        lfo.start();
+        activeAudioNodes.push(lfo, lfoGain, hipass, filter);
 
-        noiseSource.connect(filter);
-        filter.connect(gain);
-        gain.connect(audioCtx.destination);
+        const masterGain = audioCtx.createGain();
+        const targetVol = type === 'fajr' ? 0.14 : type === 'nature' ? 0.16 : type === 'rain' ? 0.18 : 0.16;
+        masterGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        masterGain.gain.exponentialRampToValueAtTime(targetVol, audioCtx.currentTime + 0.48);
+
+        noiseSource.connect(hipass);
+        hipass.connect(filter);
+        filter.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+        activeAudioNodes.push(masterGain);
 
         noiseSource.start();
         currentNoiseNode = noiseSource;
+
+        // Delicate distant forest ambience bus + spatial filtered songbirds for Nature & Dawn
+        if (type === 'nature' || type === 'fajr') {
+          const verbDelay = audioCtx.createDelay(0.5);
+          verbDelay.delayTime.value = 0.17;
+          const verbTone = audioCtx.createBiquadFilter();
+          verbTone.type = 'lowpass';
+          verbTone.frequency.value = 1650;
+          const verbFb = audioCtx.createGain();
+          verbFb.gain.value = 0.24;
+          const verbOut = audioCtx.createGain();
+          verbOut.gain.value = 0.38;
+          verbDelay.connect(verbTone);
+          verbTone.connect(verbFb);
+          verbFb.connect(verbDelay);
+          verbTone.connect(verbOut);
+          verbOut.connect(audioCtx.destination);
+          activeAudioNodes.push(verbDelay, verbTone, verbFb, verbOut);
+
+          birdInterval = setInterval(() => {
+            if (!audioCtx || audioCtx.state !== 'running') return;
+            try {
+              const now = audioCtx.currentTime;
+              const notes = type === 'fajr' ? (Math.random() < 0.5 ? 2 : 1) : (Math.random() < 0.65 ? 3 : 2);
+              const base = type === 'fajr' ? (920 + Math.random() * 420) : (1280 + Math.random() * 580);
+              const panner = typeof audioCtx.createStereoPanner === 'function' ? audioCtx.createStereoPanner() : null;
+              if (panner) {
+                panner.pan.value = (Math.random() * 1.4) - 0.7;
+                panner.connect(audioCtx.destination);
+                panner.connect(verbDelay);
+              }
+              const birdFilter = audioCtx.createBiquadFilter();
+              birdFilter.type = 'lowpass';
+              birdFilter.frequency.value = 2300;
+              birdFilter.connect(panner || verbDelay);
+              if (!panner) birdFilter.connect(audioCtx.destination);
+
+              for (let n = 0; n < notes; n++) {
+                const startT = now + n * (0.14 + Math.random() * 0.08);
+                const dur = type === 'fajr' ? 0.24 : 0.15;
+                const osc = audioCtx.createOscillator();
+                const harm = audioCtx.createOscillator();
+                const nGain = audioCtx.createGain();
+                const hGain = audioCtx.createGain();
+                osc.type = 'sine';
+                harm.type = 'sine';
+                const f0 = base + (Math.random() - 0.4) * 260;
+                const f1 = f0 * (0.88 + Math.random() * 0.34);
+                osc.frequency.setValueAtTime(f0, startT);
+                osc.frequency.exponentialRampToValueAtTime(f1, startT + dur);
+                harm.frequency.setValueAtTime(f0 * 2, startT);
+                harm.frequency.exponentialRampToValueAtTime(f1 * 2, startT + dur);
+
+                const peak = type === 'fajr' ? 0.011 : 0.014;
+                nGain.gain.setValueAtTime(0.0001, startT);
+                nGain.gain.linearRampToValueAtTime(peak, startT + 0.028);
+                nGain.gain.exponentialRampToValueAtTime(0.0001, startT + dur);
+                hGain.gain.value = 0.16;
+
+                osc.connect(nGain);
+                harm.connect(hGain);
+                hGain.connect(nGain);
+                nGain.connect(birdFilter);
+
+                osc.start(startT);
+                harm.start(startT);
+                osc.stop(startT + dur + 0.02);
+                harm.stop(startT + dur + 0.02);
+              }
+            } catch {}
+          }, type === 'fajr' ? (5200 + Math.random() * 4800) : (4200 + Math.random() * 4500));
+        }
       } catch (err) {
         console.error('[focus] Audio synth error:', err);
       }
@@ -628,20 +787,325 @@
 
     // 2. The 2-Minute Unstick Rule Button handled in initUI
 
-    // 3. Task Management & Smart Todo in #v-focus
+    // 3. Task Management, Ideas Inbox, Session View, Post-Session, & Smart Todo in #v-focus
     const dashTaskInput = $('#nf-dash-task-input');
     const btnDecompose = $('#nf-btn-decompose');
     const btnAddTask = $('#nf-btn-add-task');
     const btnDashUnstickEl = $('#nf-dash-btn-unstick');
+    const dashViewEl = $('#nf-dashboard-view');
+    const sessionViewEl = $('#nf-session-view');
+    const postSessionEl = $('#nf-post-session');
+    const ideasPanelEl = $('#nf-ideas-panel');
+    const ideasToggleBtn = $('#nf-ideas-toggle-btn');
+    const ideasCountEl = $('#nf-ideas-count');
+    const ideasCloseBtn = $('#nf-ideas-close');
+    const ideasListEl = $('#nf-ideas-list');
+    const ideaQuickInput = $('#nf-idea-quick-input');
+    const ideaQuickAddBtn = $('#nf-idea-quick-add');
+    const prayerResumeBar = $('#nf-prayer-resume-bar');
+    const conflictBar = $('#nf-conflict-bar');
+
+    const BREAK_SUGGESTIONS_AR = [
+      { id: 'water', label: 'ماء أو وضوء' },
+      { id: 'walk', label: 'مشي قصير' },
+      { id: 'stretch', label: 'تمدد بسيط' },
+      { id: 'tea', label: 'شاي أو قهوة' },
+      { id: 'friend', label: 'رسالة لصديق' },
+      { id: 'dhikr', label: 'ذكر قصير اختياري' },
+    ];
+    const BREAK_SUGGESTIONS_EN = [
+      { id: 'water', label: 'Water or Wudu' },
+      { id: 'walk', label: 'Short walk' },
+      { id: 'stretch', label: 'Light stretch' },
+      { id: 'tea', label: 'Tea or coffee' },
+      { id: 'friend', label: 'Message a friend' },
+      { id: 'dhikr', label: 'Optional short dhikr' },
+    ];
+
+    let focusSubMode = 'tasks'; // 'tasks' | 'pomodoro'
+    let ideasDrawerOpen = false;
+    let pendingStart = null; // { step, isTwoMin }
+    let prayerPausedState = { session: false, deepFocus: false };
+    let sessionViewState = {
+      active: false,
+      awaitingTwoMinConfirm: false,
+      stepId: null,
+      stepTitle: '',
+      phase: 'focus',
+      startedAt: 0,
+      hintText: '',
+      ideasAtStart: 0,
+    };
+    let postSessionSummary = null; // { stepId, stepTitle, minutesSpent, ideasCaptured, completed, showBreakMenu }
+
+    function isArLang() {
+      return (window.state?.features?.appLang || 'ar') === 'ar';
+    }
+
+    function getFocusMinSetting() {
+      return Math.max(5, Math.min(90, Number(window.state?.features?.focusMin) || focusSettings.pomodoroWork || 25));
+    }
+
+    function getBreakMinSetting() {
+      return Math.max(1, Math.min(30, Number(window.state?.features?.breakMin) || focusSettings.pomodoroBreak || 5));
+    }
+
+    // ---- Ideas Inbox Helpers (Local-only via localStorage) ----
+    function getIdeas() {
+      try {
+        const raw = localStorage.getItem(IDEAS_STORAGE_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveIdeas(list) {
+      try {
+        localStorage.setItem(IDEAS_STORAGE_KEY, JSON.stringify((list || []).slice(0, 50)));
+      } catch {}
+      renderIdeasUI();
+      try {
+        window.dispatchEvent(new CustomEvent('hypernova:ideas-changed'));
+      } catch {}
+    }
+
+    function addIdea(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return null;
+      const list = getIdeas();
+      const item = { id: 'idea-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5), text: clean, createdAt: Date.now() };
+      list.unshift(item);
+      saveIdeas(list);
+      return item;
+    }
+
+    function removeIdea(id) {
+      const list = getIdeas().filter((i) => i.id !== id);
+      saveIdeas(list);
+    }
+
+    function convertIdeaToTask(id) {
+      const list = getIdeas();
+      const target = list.find((i) => i.id === id);
+      if (!target) return false;
+      addTaskDirectly(target.text);
+      saveIdeas(list.filter((i) => i.id !== id));
+      return true;
+    }
+
+    let focusModeHoverTimer = 0;
+    let focusPaneAnim = null;
+
+    function placeFocusModeThumb(instant = false) {
+      const wrap = $('#nf-mode-switch');
+      const thumb = $('#nf-mode-thumb');
+      const activeBtn = focusSubMode === 'pomodoro' ? $('#nf-subtab-pomo') : $('#nf-subtab-tasks');
+      if (!wrap || !thumb || !activeBtn || !activeBtn.offsetWidth) return;
+      wrap.classList.add('has-thumb');
+      if (instant) thumb.style.setProperty('transition', 'none', 'important');
+      thumb.style.width = `${activeBtn.offsetWidth}px`;
+      thumb.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+      if (instant) {
+        void thumb.offsetWidth;
+        thumb.style.removeProperty('transition');
+      }
+    }
+
+    function animateFocusSubPane(el) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reduced || !el || typeof el.animate !== 'function') return;
+      try { focusPaneAnim?.cancel(); } catch {}
+      focusPaneAnim = el.animate(
+        [
+          { opacity: 0.45, transform: 'translate3d(0, 5px, 0)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+        ],
+        { duration: 190, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'none' }
+      );
+    }
+
+    function setFocusSubMode(mode, { animate = true, instantThumb = false } = {}) {
+      const next = mode === 'pomodoro' ? 'pomodoro' : 'tasks';
+      const changed = next !== focusSubMode;
+      focusSubMode = next;
+      const tasksBtn = $('#nf-subtab-tasks');
+      const pomoBtn = $('#nf-subtab-pomo');
+      const pomoPane = $('#v-timer');
+      const inputCardEl = $('#nf-input-card');
+      const statsEl = $('#nf-dash-completed-steps');
+      const isPomo = focusSubMode === 'pomodoro';
+      if (tasksBtn) {
+        tasksBtn.classList.toggle('active', !isPomo);
+        tasksBtn.setAttribute('aria-selected', !isPomo ? 'true' : 'false');
+      }
+      if (pomoBtn) {
+        pomoBtn.classList.toggle('active', isPomo);
+        pomoBtn.setAttribute('aria-selected', isPomo ? 'true' : 'false');
+      }
+      if (pomoPane) pomoPane.hidden = !isPomo;
+      if (ideasToggleBtn) ideasToggleBtn.hidden = isPomo;
+      if (statsEl) statsEl.hidden = isPomo;
+      if (isPomo) {
+        ideasDrawerOpen = false;
+        if (ideasPanelEl) ideasPanelEl.hidden = true;
+        if (inputCardEl) inputCardEl.hidden = true;
+      } else {
+        renderIdeasUI();
+      }
+      placeFocusModeThumb(instantThumb);
+      if (animate && changed) {
+        animateFocusSubPane(isPomo ? pomoPane : (ideasDrawerOpen ? ideasPanelEl : inputCardEl));
+      }
+    }
+    window.setFocusSubMode = setFocusSubMode;
+
+    const subTasksBtn = $('#nf-subtab-tasks');
+    const subPomoBtn = $('#nf-subtab-pomo');
+    const modeSwitchWrap = $('#nf-mode-switch');
+    [
+      [subTasksBtn, 'tasks'],
+      [subPomoBtn, 'pomodoro'],
+    ].forEach(([btn, targetMode]) => {
+      if (!btn) return;
+      btn.addEventListener('pointerenter', () => {
+        if (focusSubMode === targetMode) return;
+        clearTimeout(focusModeHoverTimer);
+        focusModeHoverTimer = setTimeout(() => {
+          setFocusSubMode(targetMode, { animate: true });
+        }, 28);
+      });
+      btn.addEventListener('pointerleave', () => {
+        clearTimeout(focusModeHoverTimer);
+      });
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        clearTimeout(focusModeHoverTimer);
+        setFocusSubMode(targetMode, { animate: focusSubMode !== targetMode });
+        btn.blur();
+      });
+    });
+    modeSwitchWrap?.addEventListener('pointerleave', () => {
+      clearTimeout(focusModeHoverTimer);
+    });
+    window.addEventListener('island:tab', (e) => {
+      if (e.detail?.tab === 'focus') requestAnimationFrame(() => placeFocusModeThumb(true));
+    });
+    window.addEventListener('island:mode', (e) => {
+      if (e.detail?.mode === 'expanded') requestAnimationFrame(() => placeFocusModeThumb(true));
+    });
+
+    function renderIdeasUI() {
+      const list = getIdeas();
+      const inputCardEl = $('#nf-input-card');
+      if (ideasCountEl) ideasCountEl.textContent = String(list.length);
+      if (ideasToggleBtn) ideasToggleBtn.classList.toggle('has-ideas', list.length > 0);
+      if (ideasPanelEl) ideasPanelEl.hidden = focusSubMode === 'pomodoro' || !ideasDrawerOpen;
+      if (inputCardEl) inputCardEl.hidden = focusSubMode === 'pomodoro' || ideasDrawerOpen;
+
+      if (ideasListEl) {
+        ideasListEl.innerHTML = '';
+        if (!list.length) {
+          const ar = isArLang();
+          ideasListEl.innerHTML = `<div style="font-size:11.5px; color:var(--text-3); text-align:center; padding:16px 0;">${ar ? 'لا توجد أفكار محفوظة بعد — اكتب هنا أو من البحث السريع (فكرة: ...)' : 'No captured ideas yet — write here or in Spotlight (idea: ...)'}</div>`;
+        } else {
+          const ar = isArLang();
+          list.forEach((idea) => {
+            const row = document.createElement('div');
+            row.className = 'nf-idea-row';
+            const txt = document.createElement('span');
+            txt.className = 'nf-idea-text';
+            txt.textContent = idea.text;
+            const actions = document.createElement('div');
+            actions.style.display = 'flex';
+            actions.style.gap = '4px';
+            const conv = document.createElement('button');
+            conv.type = 'button';
+            conv.className = 'nf-pill-btn primary';
+            conv.textContent = ar ? '+ مهمة' : '+ Task';
+            conv.addEventListener('click', (e) => {
+              e.stopPropagation();
+              convertIdeaToTask(idea.id);
+              renderPostSessionView();
+            });
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'nf-todo-del';
+            del.textContent = '×';
+            del.addEventListener('click', (e) => {
+              e.stopPropagation();
+              removeIdea(idea.id);
+              renderPostSessionView();
+            });
+            actions.appendChild(conv);
+            actions.appendChild(del);
+            row.appendChild(txt);
+            row.appendChild(actions);
+            ideasListEl.appendChild(row);
+          });
+        }
+      }
+    }
+
+    if (ideasToggleBtn) {
+      ideasToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ideasDrawerOpen = !ideasDrawerOpen;
+        renderIdeasUI();
+      });
+    }
+    if (ideasCloseBtn) {
+      ideasCloseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ideasDrawerOpen = false;
+        renderIdeasUI();
+      });
+    }
+    if (ideaQuickAddBtn && ideaQuickInput) {
+      const submitQuickIdea = () => {
+        const val = ideaQuickInput.value.trim();
+        if (!val) return;
+        addIdea(val);
+        ideaQuickInput.value = '';
+      };
+      ideaQuickAddBtn.addEventListener('click', (e) => { e.stopPropagation(); submitQuickIdea(); });
+      ideaQuickInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); submitQuickIdea(); }
+      });
+    }
+    window.addEventListener('hypernova:ideas-changed', () => {
+      renderIdeasUI();
+      if (postSessionSummary) renderPostSessionView();
+    });
+
     if (btnDashUnstickEl) {
       btnDashUnstickEl.addEventListener('click', (e) => {
         e.stopPropagation();
-        unstickCurrentStep();
+        const typed = dashTaskInput?.value.trim();
+        let targetStep = null;
+        if (typed) {
+          addTaskDirectly(typed);
+          dashTaskInput.value = '';
+          const steps = focusState.task?.steps || [];
+          targetStep = steps[steps.length - 1];
+        } else {
+          targetStep = focusState.task?.steps?.find((s) => !s.completed) || focusState.task?.steps?.[0];
+        }
+        if (targetStep) {
+          startFocusSession(targetStep, { isTwoMin: true });
+        } else {
+          dashTaskInput?.focus();
+          if (typeof showToast === 'function') {
+            const ar = isArLang();
+            showToast('calc', ar ? 'اكتب خطوة واحدة' : 'Write one step', ar ? 'اكتب مهمتك الأول عشان نبدأ دقيقتين' : 'Type a step first to start 2 minutes', 0, 3200);
+          }
+        }
       });
     }
 
-    function addTaskDirectly(title) {
-      if (!title) return;
+    function addTaskDirectly(title, categoryOverride = null) {
+      if (!title) return null;
       if (!focusState.task) {
         focusState.task = {
           title: title,
@@ -649,19 +1113,21 @@
           activeStepIndex: 0
         };
       }
-      const cat = $('#nf-task-cat-select')?.value || 'work';
+      const cat = categoryOverride || $('#nf-task-cat-select')?.value || 'work';
       const period = currentPeriodTab === 'weekly' ? 'weekly' : 'daily';
-      focusState.task.steps.push({
+      const newStep = {
         id: 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         title: title,
         category: cat,
         period,
-        duration: 15,
+        duration: getFocusMinSetting(),
         completed: false
-      });
+      };
+      focusState.task.steps.push(newStep);
       saveState();
       updateUI();
       renderDashboardSteps();
+      return newStep;
     }
     window.addFocusTask = addTaskDirectly;
     window.getFocusTasks = () => (focusState.task?.steps?.filter(s => !s.completed) || []);
@@ -672,39 +1138,49 @@
 
       if (isDecompose) {
         if (btnDecompose) {
-          btnDecompose.textContent = '⏳ جاري...';
+          const sp = btnDecompose.querySelector('span');
+          if (sp) sp.textContent = '...'; else btnDecompose.textContent = '...';
           btnDecompose.disabled = true;
         }
+        let firstAdded = null;
         try {
           const deconstructed = await deconstructTask(text);
           if (!focusState.task) {
             focusState.task = { title: text, steps: [], activeStepIndex: 0 };
           }
-          const cat = $('#nf-task-cat-select')?.value || 'work';
+          const catFallback = $('#nf-task-cat-select')?.value || 'work';
           const period = currentPeriodTab === 'weekly' ? 'weekly' : 'daily';
           if (deconstructed && Array.isArray(deconstructed.steps)) {
             deconstructed.steps.forEach((step, idx) => {
-              focusState.task.steps.push({
+              const item = {
                 id: 's-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
                 title: step.title,
-                category: cat,
+                category: step.category || catFallback,
                 period,
                 duration: step.duration || 10,
                 completed: false,
                 subSteps: step.subSteps || []
-              });
+              };
+              if (!firstAdded) firstAdded = item;
+              focusState.task.steps.push(item);
             });
             saveState();
             updateUI();
           }
         } catch (err) {
           console.error('[focus] Decompose error:', err);
-          addTaskDirectly(text);
+          firstAdded = addTaskDirectly(text);
         }
         if (btnDecompose) {
-          const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
-          btnDecompose.textContent = isAr ? '✨ فكك' : '✨ Break Down';
+          const isAr = isArLang();
+          const sp = btnDecompose.querySelector('span');
+          if (sp) sp.textContent = isAr ? 'فكك' : 'Break Down'; else btnDecompose.textContent = isAr ? 'فكك' : 'Break Down';
           btnDecompose.disabled = false;
+        }
+        if (firstAdded && focusState.task?.steps) {
+          const idx = focusState.task.steps.findIndex((s) => s.id === firstAdded.id);
+          if (idx >= 0) focusState.task.activeStepIndex = idx;
+          saveState();
         }
       } else {
         addTaskDirectly(text);
@@ -749,94 +1225,479 @@
     };
 
     const CAT_LABELS_AR = {
-      work: '💼 عمل',
-      personal: '👤 شخصي',
-      urgent: '⚡ عاجل',
-      project: '🎯 مشاريع'
+      work: 'عمل',
+      personal: 'شخصي',
+      urgent: 'عاجل',
+      project: 'مشاريع'
     };
     const CAT_LABELS_EN = {
-      work: '💼 Work',
-      personal: '👤 Personal',
-      urgent: '⚡ Urgent',
-      project: '🎯 Projects'
+      work: 'Work',
+      personal: 'Personal',
+      urgent: 'Urgent',
+      project: 'Projects'
     };
 
+    function renderActiveViewMode() {
+      const hasSession = !!sessionViewState.active;
+      const hasPost = !hasSession && !!postSessionSummary;
+      if (dashViewEl) dashViewEl.hidden = hasSession || hasPost;
+      if (sessionViewEl) sessionViewEl.hidden = !hasSession;
+      if (postSessionEl) postSessionEl.hidden = !hasPost;
+      if (hasSession) renderSessionView();
+      if (hasPost) renderPostSessionView();
+    }
+
+    function renderSessionView() {
+      if (!sessionViewEl || !sessionViewState.active) return;
+      const ar = isArLang();
+      const snap = window.timerService?.getSnapshot?.() || {};
+      const badgeEl = $('#nf-sess-badge');
+      const deepIndEl = $('#nf-sess-deep-ind');
+      const titleEl = $('#nf-sess-title');
+      const hintEl = $('#nf-sess-hint');
+      const timeEl = $('#nf-sess-time');
+      const toggleBtn = $('#nf-sess-toggle');
+      const controlsBox = $('#nf-sess-controls');
+      const twoMinBox = $('#nf-two-min-confirm');
+
+      if (badgeEl) {
+        badgeEl.textContent = sessionViewState.phase === 'unstick'
+          ? (ar ? 'بداية سريعة · 2د' : 'Quick Start · 2m')
+          : (ar ? 'جلسة تركيز' : 'Focus Session');
+      }
+      if (deepIndEl) {
+        deepIndEl.hidden = !focusState.deepFocus;
+        deepIndEl.textContent = ar ? 'التركيز العميق نشط' : 'Deep Focus Active';
+      }
+      if (titleEl) {
+        titleEl.textContent = sessionViewState.stepTitle || (ar ? 'خطوة حالية' : 'Current step');
+      }
+      if (hintEl) {
+        hintEl.hidden = !sessionViewState.hintText;
+        if (sessionViewState.hintText) {
+          hintEl.textContent = (ar ? 'خطوة أبسط: ' : 'Smaller step: ') + sessionViewState.hintText;
+        }
+      }
+      if (timeEl) {
+        timeEl.textContent = formatTime(Math.ceil(snap.remainingSec || 0));
+      }
+      if (toggleBtn) {
+        toggleBtn.innerHTML = snap.running ? PAUSE_SVG : PLAY_SVG;
+        toggleBtn.title = ar ? (snap.running ? 'إيقاف مؤقت' : 'استئناف') : (snap.running ? 'Pause' : 'Resume');
+      }
+      if (controlsBox) controlsBox.hidden = !!sessionViewState.awaitingTwoMinConfirm;
+      if (twoMinBox) twoMinBox.hidden = !sessionViewState.awaitingTwoMinConfirm;
+    }
+
+    function renderPostSessionView() {
+      if (!postSessionEl || !postSessionSummary) return;
+      const ar = isArLang();
+      const lineEl = $('#nf-post-line');
+      const breaksEl = $('#nf-post-break-picks');
+      const ideasBox = $('#nf-post-ideas');
+      const breakBtn = $('#nf-post-break-btn');
+      const nextBtn = $('#nf-post-next-btn');
+
+      const totalIdeas = getIdeas().length;
+      const mins = Math.max(1, Number(postSessionSummary.minutesSpent) || 1);
+      if (lineEl) {
+        lineEl.textContent = ar
+          ? `الخطوة: ${postSessionSummary.stepTitle} · المدة: ${mins} د · أفكار ملتقطة: ${totalIdeas}`
+          : `Step: ${postSessionSummary.stepTitle} · Duration: ${mins}m · Ideas captured: ${totalIdeas}`;
+      }
+      if (breakBtn) {
+        breakBtn.textContent = postSessionSummary.showBreakMenu
+          ? (ar ? `ابدأ استراحة ${getBreakMinSetting()} د` : `Start ${getBreakMinSetting()}m break`)
+          : (ar ? 'استراحة' : 'Break');
+      }
+      if (nextBtn) {
+        const hasMore = (focusState.task?.steps || []).some((s) => !s.completed);
+        nextBtn.textContent = hasMore ? (ar ? 'الخطوة التالية' : 'Next step') : (ar ? 'رجوع للمهام' : 'Back to tasks');
+      }
+
+      if (breaksEl) {
+        breaksEl.hidden = !postSessionSummary.showBreakMenu;
+        breaksEl.innerHTML = '';
+        if (postSessionSummary.showBreakMenu) {
+          const list = ar ? BREAK_SUGGESTIONS_AR : BREAK_SUGGESTIONS_EN;
+          list.forEach((opt) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'nf-break-chip' + (postSessionSummary.selectedBreak === opt.id ? ' sel' : '');
+            chip.textContent = opt.label;
+            chip.addEventListener('click', (e) => {
+              e.stopPropagation();
+              postSessionSummary.selectedBreak = opt.id;
+              renderPostSessionView();
+            });
+            breaksEl.appendChild(chip);
+          });
+        }
+      }
+
+      if (ideasBox) {
+        const ideas = getIdeas().slice(0, 6);
+        ideasBox.hidden = ideas.length === 0;
+        ideasBox.innerHTML = '';
+        ideas.forEach((idea) => {
+          const row = document.createElement('div');
+          row.className = 'nf-idea-row';
+          const txt = document.createElement('span');
+          txt.className = 'nf-idea-text';
+          txt.textContent = idea.text;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'nf-pill-btn primary';
+          btn.textContent = ar ? '+ مهمة' : '+ Task';
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            convertIdeaToTask(idea.id);
+            renderPostSessionView();
+          });
+          row.appendChild(txt);
+          row.appendChild(btn);
+          ideasBox.appendChild(row);
+        });
+      }
+    }
+
+    function startFocusSession(step, { isTwoMin = false, force = false, keepClosed = false } = {}) {
+      if (!step) return false;
+      const mins = isTwoMin ? 2 : getFocusMinSetting();
+      const phase = isTwoMin ? 'unstick' : 'focus';
+
+      if (focusState.task?.steps) {
+        const foundIdx = focusState.task.steps.findIndex((s) => s.id === step.id);
+        if (foundIdx >= 0) focusState.task.activeStepIndex = foundIdx;
+      }
+
+      const startRes = window.timerService?.startSession?.({
+        source: 'neurofocus',
+        phase,
+        minutes: mins,
+        stepId: step.id,
+        stepTitle: step.title,
+        paused: false,
+        force,
+      });
+
+      if (startRes && startRes.conflict) {
+        pendingStart = { step, isTwoMin };
+        if (conflictBar) conflictBar.hidden = false;
+        return false;
+      }
+
+      if (conflictBar) conflictBar.hidden = true;
+      if (prayerResumeBar) prayerResumeBar.hidden = true;
+      pendingStart = null;
+      postSessionSummary = null;
+      sessionViewState = {
+        active: !keepClosed,
+        awaitingTwoMinConfirm: false,
+        stepId: step.id,
+        stepTitle: step.title,
+        phase,
+        startedAt: Date.now(),
+        hintText: isTwoMin ? (UNSTICK_ICEBREAKERS[Math.floor(Math.random() * UNSTICK_ICEBREAKERS.length)]) : '',
+        ideasAtStart: getIdeas().length,
+      };
+      if (keepClosed) {
+        // Still allow session tracking if started from .l-focus omnibox
+        sessionViewState.active = true;
+      }
+      focusState.active = true;
+      focusState.unstick.hintText = sessionViewState.hintText;
+      saveState();
+      updateUI();
+      renderActiveViewMode();
+      return true;
+    }
+
+    function finishFocusSession({ completed = false } = {}) {
+      const elapsedMin = sessionViewState.startedAt
+        ? Math.max(1, Math.round((Date.now() - sessionViewState.startedAt) / 60000))
+        : (sessionViewState.phase === 'unstick' ? 2 : getFocusMinSetting());
+
+      const stepId = sessionViewState.stepId;
+      const stepTitle = sessionViewState.stepTitle || (isArLang() ? 'خطوة مركّزة' : 'Focused step');
+
+      if (completed && stepId && focusState.task?.steps) {
+        const st = focusState.task.steps.find((s) => s.id === stepId);
+        if (st) st.completed = true;
+      }
+
+      if (completed) {
+        playSuccessChime();
+        if (typeof celebrate === 'function') celebrate(['#30d158', '#ffd479', '#0a84ff']);
+      }
+
+      window.timerService?.stop?.(completed ? 'focus-step-done' : 'focus-exit');
+
+      postSessionSummary = {
+        stepId,
+        stepTitle,
+        minutesSpent: elapsedMin,
+        completed,
+        showBreakMenu: false,
+        selectedBreak: 'water',
+      };
+      sessionViewState.active = false;
+      sessionViewState.awaitingTwoMinConfirm = false;
+      sessionViewState.hintText = '';
+      focusState.active = false;
+      saveState();
+      updateUI();
+      renderDashboardSteps();
+      updateDashboardStats();
+      renderActiveViewMode();
+    }
+
+    // Conflict bar actions
+    $('#nf-conflict-switch-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (pendingStart) {
+        const req = pendingStart;
+        pendingStart = null;
+        startFocusSession(req.step, { isTwoMin: req.isTwoMin, force: true });
+      }
+      if (conflictBar) conflictBar.hidden = true;
+    });
+    $('#nf-conflict-keep-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pendingStart = null;
+      if (conflictBar) conflictBar.hidden = true;
+    });
+
+    // Session view button wiring
+    $('#nf-sess-toggle')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const snap = window.timerService?.getSnapshot?.();
+      if (!snap) return;
+      if (snap.running) window.timerService.pause('focus-session');
+      else window.timerService.resume();
+      renderSessionView();
+    });
+
+    $('#nf-sess-unstick')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      playUnstickChime();
+      const current = sessionViewState.hintText;
+      let next = UNSTICK_ICEBREAKERS[Math.floor(Math.random() * UNSTICK_ICEBREAKERS.length)];
+      if (UNSTICK_ICEBREAKERS.length > 1 && next === current) {
+        next = UNSTICK_ICEBREAKERS[(UNSTICK_ICEBREAKERS.indexOf(next) + 1) % UNSTICK_ICEBREAKERS.length];
+      }
+      sessionViewState.hintText = next;
+      renderSessionView();
+    });
+
+    $('#nf-sess-done')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      finishFocusSession({ completed: true });
+    });
+
+    $('#nf-sess-exit')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      finishFocusSession({ completed: false });
+    });
+
+    $('#nf-2m-continue')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const st = focusState.task?.steps?.find((s) => s.id === sessionViewState.stepId) || {
+        id: sessionViewState.stepId || ('s-' + Date.now()),
+        title: sessionViewState.stepTitle,
+      };
+      sessionViewState.awaitingTwoMinConfirm = false;
+      startFocusSession(st, { isTwoMin: false, force: true });
+    });
+
+    $('#nf-2m-finish')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sessionViewState.awaitingTwoMinConfirm = false;
+      finishFocusSession({ completed: false });
+    });
+
+    // Post-session wiring
+    $('#nf-post-break-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!postSessionSummary) return;
+      if (!postSessionSummary.showBreakMenu) {
+        postSessionSummary.showBreakMenu = true;
+        renderPostSessionView();
+        return;
+      }
+      // Explicit break timer start after user reviewed suggestions
+      const mins = getBreakMinSetting();
+      const ar = isArLang();
+      window.timerService?.startSession?.({
+        source: 'classic',
+        phase: 'break',
+        minutes: mins,
+        paused: false,
+        force: true,
+      });
+      postSessionSummary = null;
+      renderActiveViewMode();
+      if (typeof showToast === 'function') {
+        showToast('done', ar ? `استراحة ${mins} دقائق` : `${mins}m break started`, ar ? 'خذ وقتك وارجع براحتك' : 'Enjoy your break', 0, 3500);
+      }
+    });
+
+    $('#nf-post-next-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      postSessionSummary = null;
+      renderActiveViewMode();
+      renderDashboardSteps();
+      updateDashboardStats();
+    });
+
+    // Adhan Pause / Resume Banner actions
+    $('#nf-prayer-resume-btn')?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (prayerResumeBar) prayerResumeBar.hidden = true;
+      if (prayerPausedState.deepFocus && window.nova?.setDeepFocus) {
+        await window.nova.setDeepFocus(true);
+      }
+      if (prayerPausedState.session) {
+        window.timerService?.resume?.();
+        const snap = window.timerService?.getSnapshot?.();
+        if (snap && snap.activeSource === 'neurofocus') {
+          sessionViewState.active = true;
+          sessionViewState.stepId = snap.stepId;
+          sessionViewState.stepTitle = snap.stepTitle;
+          sessionViewState.phase = snap.phase || 'focus';
+        }
+      }
+      prayerPausedState = { session: false, deepFocus: false };
+      renderActiveViewMode();
+    });
+
+    $('#nf-prayer-dismiss-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (prayerResumeBar) prayerResumeBar.hidden = true;
+      if (prayerPausedState.session) {
+        window.timerService?.stop?.('prayer-dismiss');
+      }
+      prayerPausedState = { session: false, deepFocus: false };
+      renderActiveViewMode();
+    });
+
     function applyFocusLang(lang) {
-      const isAr = (lang || window.state?.features?.appLang || 'ar') === 'ar';
+      const resolved = lang || window.state?.features?.appLang || (document.documentElement.lang === 'en' ? 'en' : 'ar');
+      const isAr = resolved === 'ar';
       const vFocus = $('#v-focus');
       if (vFocus) {
         vFocus.dir = isAr ? 'rtl' : 'ltr';
         vFocus.lang = isAr ? 'ar' : 'en';
       }
-      
-      const uiTitle = $('#nf-ui-title');
-      if (uiTitle) uiTitle.textContent = isAr ? 'ركّز' : 'Focus';
-      
-      const streakEl = $('#nf-dash-streak');
-      if (streakEl) streakEl.textContent = isAr ? '🔥 3 أيام' : '🔥 3 Days';
-      
-      const deepTxt = $('#nf-ui-deep-txt');
-      if (deepTxt) deepTxt.textContent = 'Deep Focus';
-      
-      const deepSwitch = $('#nf-dash-deep-toggle');
-      if (deepSwitch) deepSwitch.title = isAr ? 'تفعيل وضع القوة القاهرة لحظر المشتتات' : 'Toggle Deep Focus mode';
-      
-      // Select
-      const select = $('#nf-task-cat-select');
-      if (select && select.options.length >= 4) {
-        select.options[0].text = isAr ? '💼 عمل' : '💼 Work';
-        select.options[1].text = isAr ? '👤 شخصي' : '👤 Personal';
-        select.options[2].text = isAr ? '⚡ عاجل' : '⚡ Urgent';
-        select.options[3].text = isAr ? '🎯 مشاريع' : '🎯 Projects';
+      const lFocus = $('.l-focus');
+      if (lFocus) {
+        lFocus.dir = isAr ? 'rtl' : 'ltr';
+        lFocus.lang = isAr ? 'ar' : 'en';
+      }
+      if (omniboxInput) {
+        omniboxInput.placeholder = isAr ? 'اكتب خطوة أو مهمة جديدة...' : 'Write one step or task...';
       }
 
-      // Category filter dropdown
+      const uiTitle = $('#nf-ui-title');
+      if (uiTitle) uiTitle.textContent = isAr ? 'ركّز' : 'Focus';
+      const subTasks = $('#nf-subtab-tasks');
+      if (subTasks) subTasks.textContent = isAr ? 'المهام' : 'Tasks';
+      const subPomo = $('#nf-subtab-pomo');
+      if (subPomo) subPomo.textContent = isAr ? 'بومودورو' : 'Pomodoro';
+      if (soundPickerBtn) {
+        soundPickerBtn.title = isAr ? 'اختيار صوت التركيز المحيطي' : 'Ambient focus sound';
+        soundPickerBtn.setAttribute('aria-label', isAr ? 'أصوات التركيز' : 'Focus sounds');
+      }
+      if (ideasToggleBtn) ideasToggleBtn.title = isAr ? 'صندوق الأفكار الملتقطة' : 'Captured Ideas Inbox';
+      const tmMinus = $('#tm-minus');
+      if (tmMinus) {
+        tmMinus.textContent = isAr ? '-1د' : '-1m';
+        tmMinus.title = isAr ? '-1 دقيقة' : '-1 min';
+      }
+      const tmPlus = $('#tm-plus');
+      if (tmPlus) {
+        tmPlus.textContent = isAr ? '+1د' : '+1m';
+        tmPlus.title = isAr ? '+1 دقيقة' : '+1 min';
+      }
+
+      const deepTxt = $('#nf-ui-deep-txt');
+      if (deepTxt) deepTxt.textContent = isAr ? 'التركيز العميق' : 'Deep Focus';
+
+      const deepSwitch = $('#nf-dash-deep-toggle');
+      if (deepSwitch) deepSwitch.title = isAr ? 'تفعيل وضع التركيز العميق لحظر المشتتات' : 'Toggle Deep Focus distraction blocker';
+
+      const ideasTitle = $('#nf-ideas-title');
+      if (ideasTitle) ideasTitle.textContent = isAr ? 'صندوق الأفكار الملتقطة' : 'Ideas Inbox';
+      if (ideasCloseBtn) ideasCloseBtn.textContent = isAr ? 'رجوع للمهام' : 'Back to tasks';
+      if (ideaQuickInput) {
+        ideaQuickInput.dir = isAr ? 'rtl' : 'ltr';
+        ideaQuickInput.placeholder = isAr ? 'اكتب فكرة سريعة تحفظها لبعد الجلسة...' : 'Save a quick idea for after your session...';
+      }
+
+      const select = $('#nf-task-cat-select');
+      if (select && select.options.length >= 4) {
+        select.title = isAr ? 'فئة المهمة' : 'Task category';
+        select.setAttribute('aria-label', isAr ? 'فئة المهمة' : 'Task category');
+        select.options[0].text = isAr ? 'عمل' : 'Work';
+        select.options[1].text = isAr ? 'شخصي' : 'Personal';
+        select.options[2].text = isAr ? 'عاجل' : 'Urgent';
+        select.options[3].text = isAr ? 'مشاريع' : 'Projects';
+      }
+
       const filterSelect = $('#nf-cat-filter-select');
       if (filterSelect && filterSelect.options.length >= 5) {
-        filterSelect.options[0].text = isAr ? '📌 الفئة: الكل' : '📌 Filter: All';
-        filterSelect.options[1].text = isAr ? '💼 عمل' : '💼 Work';
-        filterSelect.options[2].text = isAr ? '👤 شخصي' : '👤 Personal';
-        filterSelect.options[3].text = isAr ? '⚡ عاجل' : '⚡ Urgent';
-        filterSelect.options[4].text = isAr ? '🎯 مشاريع' : '🎯 Projects';
+        filterSelect.title = isAr ? 'تصفية حسب الفئة' : 'Filter by category';
+        filterSelect.setAttribute('aria-label', isAr ? 'تصفية الفئة' : 'Filter category');
+        filterSelect.options[0].text = isAr ? 'الفئة: الكل' : 'Filter: All';
+        filterSelect.options[1].text = isAr ? 'عمل' : 'Work';
+        filterSelect.options[2].text = isAr ? 'شخصي' : 'Personal';
+        filterSelect.options[3].text = isAr ? 'عاجل' : 'Urgent';
+        filterSelect.options[4].text = isAr ? 'مشاريع' : 'Projects';
       }
-      
-      // Input
+
       const input = $('#nf-dash-task-input');
-      if (input) input.placeholder = isAr ? 'اكتب مهمتك أو مشروعك هنا...' : 'Write your task or project here...';
-      
-      // Action buttons
+      if (input) {
+        input.dir = isAr ? 'rtl' : 'ltr';
+        input.placeholder = isAr ? 'اكتب خطوة واحدة أو مهمة...' : 'Write one step or task...';
+      }
+
       const btnAdd = $('#nf-btn-add-task'); if (btnAdd) btnAdd.title = isAr ? 'إضافة مهمة' : 'Add task';
       const btnDecomp = $('#nf-btn-decompose');
       if (btnDecomp) {
-        btnDecomp.textContent = isAr ? '✨ فكك' : '✨ Break Down';
-        btnDecomp.title = isAr ? 'تفكيك المشروع لخطوات ذكية بالذكاء الاصطناعي' : 'Decompose project with AI';
+        const sp = btnDecomp.querySelector('span');
+        if (sp) sp.textContent = isAr ? 'فكك' : 'Break Down'; else btnDecomp.textContent = isAr ? 'فكك' : 'Break Down';
+        btnDecomp.title = isAr ? 'تفكيك المهمة لخطوات صغيرة بالذكاء الاصطناعي' : 'Break task into smaller steps with AI';
       }
       const btnDashUnstick = $('#nf-dash-btn-unstick');
       if (btnDashUnstick) {
         const span = btnDashUnstick.querySelector('span');
         if (span) span.textContent = isAr ? '2د' : '2m';
-        btnDashUnstick.title = isAr ? 'ابدأ دقيقتين فقط لكسر التسويف' : 'Start 2 minutes to beat procrastination';
+        btnDashUnstick.title = isAr ? 'ابدأ دقيقتين فقط كبداية هادئة' : 'Start a gentle 2-minute session';
       }
-      const btnUnstick = $('#nf-btn-unstick');
-      if (btnUnstick) {
-        const span = btnUnstick.querySelector('span');
-        if (span) span.textContent = isAr ? 'فك الشلل (دقيقتين)' : '2-Min Unstick';
-        btnUnstick.title = isAr ? 'ابدأ دقيقتين فقط لكسر التسويف' : 'Start 2 minutes to beat procrastination';
+      const btnUnstickEl = $('#nf-btn-unstick');
+      if (btnUnstickEl) {
+        const span = btnUnstickEl.querySelector('span');
+        if (span) span.textContent = isAr ? 'بداية سريعة (دقيقتين)' : '2-Min Quick Start';
+        btnUnstickEl.title = isAr ? 'ابدأ دقيقتين فقط كبداية هادئة' : 'Start a gentle 2-minute session';
       }
-      
-      // Period tabs
-      const tabDaily = $('#nf-tab-daily'); if (tabDaily) tabDaily.textContent = isAr ? '📅 مهام اليوم' : '📅 Daily Tasks';
-      const tabWeekly = $('#nf-tab-weekly'); if (tabWeekly) tabWeekly.textContent = isAr ? '🗓️ مهام الأسبوع' : '🗓️ Weekly Tasks';
-      const tabDone = $('#nf-tab-done'); if (tabDone) tabDone.textContent = isAr ? '✅ المكتملة' : '✅ Completed';
 
-      // Category filter dropdown options
-      const optAll = $('#nf-opt-all'); if (optAll) optAll.textContent = isAr ? '📌 الفئة: الكل' : '📌 Filter: All';
-      const optWork = $('#nf-opt-work'); if (optWork) optWork.textContent = isAr ? '💼 عمل' : '💼 Work';
-      const optPersonal = $('#nf-opt-personal'); if (optPersonal) optPersonal.textContent = isAr ? '👤 شخصي' : '👤 Personal';
-      const optUrgent = $('#nf-opt-urgent'); if (optUrgent) optUrgent.textContent = isAr ? '⚡ عاجل' : '⚡ Urgent';
-      const optProject = $('#nf-opt-project'); if (optProject) optProject.textContent = isAr ? '🎯 مشاريع' : '🎯 Projects';
-      
-      // Sounds
+      const sessUnstickBtn = $('#nf-sess-unstick');
+      if (sessUnstickBtn) sessUnstickBtn.textContent = isAr ? 'عالق؟ صغّر الخطوة' : 'Stuck? Smaller step';
+      const sessExitBtn = $('#nf-sess-exit');
+      if (sessExitBtn) sessExitBtn.textContent = isAr ? 'خروج' : 'Exit';
+      const sessDoneBtn = $('#nf-sess-done');
+      if (sessDoneBtn) sessDoneBtn.textContent = isAr ? 'تمت' : 'Done';
+      const q2m = $('#nf-2m-question');
+      if (q2m) q2m.textContent = isAr ? 'خلصت الدقيقتين! نكمّل في جلسة كاملة بنفس الخطوة؟' : '2 minutes done! Continue this step in a full session?';
+      const c2m = $('#nf-2m-continue');
+      if (c2m) c2m.textContent = isAr ? 'نعم، كمّل جلسة كاملة' : 'Yes, full session';
+      const f2m = $('#nf-2m-finish');
+      if (f2m) f2m.textContent = isAr ? 'كفاية كده' : 'Enough for now';
+
+      const tabDaily = $('#nf-tab-daily'); if (tabDaily) tabDaily.textContent = isAr ? 'مهام اليوم' : 'Daily Tasks';
+      const tabWeekly = $('#nf-tab-weekly'); if (tabWeekly) tabWeekly.textContent = isAr ? 'مهام الأسبوع' : 'Weekly Tasks';
+      const tabDone = $('#nf-tab-done'); if (tabDone) tabDone.textContent = isAr ? 'المكتملة' : 'Completed';
+
       const sndNone = $('#snd-none'); if (sndNone) sndNone.textContent = isAr ? 'صامت' : 'Mute';
       const sndNature = $('#snd-nature'); if (sndNature) sndNature.textContent = isAr ? 'طبيعة' : 'Nature';
       const sndFajr = $('#snd-fajr'); if (sndFajr) sndFajr.textContent = isAr ? 'الفجر' : 'Dawn';
@@ -845,41 +1706,50 @@
       const sndRain = $('#snd-rain'); if (sndRain) sndRain.textContent = isAr ? 'مطر' : 'Rain';
       const sndBrown = $('#snd-brown'); if (sndBrown) sndBrown.textContent = isAr ? 'بنية' : 'Brown Noise';
 
-      // Sync active sound display text
       const activeOption = document.querySelector('.nf-sound-option.active span');
       const activeDisplay = $('#nf-active-sound-name');
       if (activeDisplay && activeOption) {
         activeDisplay.textContent = activeOption.textContent;
       }
 
+      const prTxt = $('#nf-prayer-resume-txt');
+      if (prTxt) prTxt.textContent = isAr ? 'توقف التركيز مؤقتاً عشان الأذان — جاهز تكمل؟' : 'Focus paused for Adhan — ready to resume?';
+      const prResBtn = $('#nf-prayer-resume-btn'); if (prResBtn) prResBtn.textContent = isAr ? 'استئناف' : 'Resume';
+      const prDisBtn = $('#nf-prayer-dismiss-btn'); if (prDisBtn) prDisBtn.textContent = isAr ? 'إنهاء' : 'End';
+
+      const cfTxt = $('#nf-conflict-txt');
+      if (cfTxt) cfTxt.textContent = isAr ? 'في مؤقت شغال حالياً — نبدّله بالجلسة دي؟' : 'Another timer is running — switch to this session?';
+      const cfSwBtn = $('#nf-conflict-switch-btn'); if (cfSwBtn) cfSwBtn.textContent = isAr ? 'تبديل' : 'Switch';
+      const cfKpBtn = $('#nf-conflict-keep-btn'); if (cfKpBtn) cfKpBtn.textContent = isAr ? 'إلغاء' : 'Cancel';
+
       renderDashboardSteps();
       updateDashboardStats();
+      renderIdeasUI();
+      renderActiveViewMode();
+      requestAnimationFrame(() => placeFocusModeThumb(true));
     }
 
     function renderDashboardSteps() {
       const container = $('#nf-dash-steps-list');
       if (!container) return;
       container.innerHTML = '';
-      const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
+      const isAr = isArLang();
 
       if (!focusState.task || !focusState.task.steps || !focusState.task.steps.length) {
         focusState.task = {
           title: 'مهام التركيز والإنتاجية',
           activeStepIndex: 0,
           steps: [
-            { id: '1', title: 'مراجعة أولويات اليوم وأهداف العمل', category: 'work', period: 'daily', completed: true },
-            { id: '2', title: 'إنجاز التقرير الفني لـ HyperNova', category: 'work', period: 'daily', completed: false },
-            { id: '3', title: 'جلسة تركيز عميق لمدة 25 دقيقة', category: 'urgent', period: 'daily', completed: false },
+            { id: '1', title: 'مراجعة أولويات اليوم وأهداف العمل', category: 'work', period: 'daily', completed: false },
+            { id: '2', title: 'إنجاز خطوة عملية من مشروعك الحالي', category: 'work', period: 'daily', completed: false },
+            { id: '3', title: 'جلسة تركيز هادئة لمدة 25 دقيقة', category: 'urgent', period: 'daily', completed: false },
             { id: '4', title: 'شرب كوب ماء والراحة دقيقتين', category: 'personal', period: 'daily', completed: false },
-            { id: '5', title: 'مراجعة المهام الأسبوعية وتخطيط المشاريع', category: 'project', period: 'weekly', completed: false },
-            { id: '6', title: 'تطوير واختبار ميزات HyperNova الجديدة', category: 'work', period: 'weekly', completed: false },
-            { id: '7', title: 'قراءة ورد القرآن وتدبر الآيات الكريمة', category: 'personal', period: 'weekly', completed: false }
+            { id: '5', title: 'تنظيم خطة الأسبوع القادم', category: 'project', period: 'weekly', completed: false },
           ]
         };
         saveState();
       }
 
-      // Filter steps by category and period tab
       const visibleSteps = focusState.task.steps
         .map((st, idx) => ({ ...st, originalIdx: idx }))
         .filter(st => {
@@ -890,15 +1760,15 @@
         });
 
       if (!visibleSteps.length) {
-        const emptyMsg = currentPeriodTab === 'done' 
-          ? (isAr ? 'لا توجد مهام مكتملة بعد. أنجز خطوة لتراها هنا! 🎯' : 'No completed tasks yet. Finish a task! 🎯')
-          : (isAr ? 'لا توجد مهام في هذه القائمة. اكتب مهمتك وأضفها بالزر (+) ✍️' : 'No tasks in this list. Write a task and tap (+) ✍️');
+        const emptyMsg = currentPeriodTab === 'done'
+          ? (isAr ? 'لا توجد مهام مكتملة بعد. أنجز خطوة لتراها هنا' : 'No completed tasks yet. Finish a task to see it here')
+          : (isAr ? 'لا توجد مهام في هذه القائمة. اكتب مهمتك وأضفها بالزر (+)' : 'No tasks here. Write a step and click (+)');
         container.innerHTML = `<div style="font-size:11.5px; color:var(--text-3); text-align:center; padding:18px 0;">${emptyMsg}</div>`;
       } else {
         visibleSteps.forEach((st) => {
           const item = document.createElement('div');
           item.className = 'nf-todo-item' + (st.completed ? ' done' : '') + ' cat-' + (st.category || 'work');
-          
+
           const check = document.createElement('div');
           check.className = 'nf-todo-check';
           check.title = st.completed ? (isAr ? 'إلغاء الإنجاز' : 'Unmark') : (isAr ? 'تم الإنجاز' : 'Mark done');
@@ -907,7 +1777,7 @@
             const original = focusState.task.steps[st.originalIdx];
             if (original) {
               original.completed = !original.completed;
-              if (original.completed && typeof playTones === 'function') {
+              if (original.completed && isFocusSoundEnabled() && typeof playTones === 'function') {
                 playTones([[0, 587], [0.12, 880]], { peak: 0.12, attack: 0.02, decay: 0.3 });
               }
               saveState();
@@ -917,7 +1787,6 @@
             }
           });
 
-          // Category Badge Pill
           const catPill = document.createElement('span');
           catPill.className = 'nf-todo-cat-badge ' + (st.category || 'work');
           const catDict = isAr ? CAT_LABELS_AR : CAT_LABELS_EN;
@@ -927,6 +1796,17 @@
           const titleSpan = document.createElement('span');
           titleSpan.className = 'nf-todo-text';
           titleSpan.textContent = st.title;
+
+          const startBtn = document.createElement('button');
+          startBtn.type = 'button';
+          startBtn.className = 'nf-todo-start';
+          startBtn.innerHTML = `<svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span>${isAr ? 'ابدأ' : 'Start'}</span>`;
+          startBtn.title = isAr ? 'ابدأ جلسة تركيز على هذه الخطوة' : 'Start focus session on this step';
+          startBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const original = focusState.task.steps[st.originalIdx] || st;
+            startFocusSession(original, { isTwoMin: false });
+          });
 
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
@@ -948,6 +1828,7 @@
           item.appendChild(check);
           item.appendChild(catPill);
           item.appendChild(titleSpan);
+          if (!st.completed) item.appendChild(startBtn);
           item.appendChild(delBtn);
           container.appendChild(item);
         });
@@ -955,19 +1836,14 @@
     }
 
     function updateDashboardStats() {
-      const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
-      const streakEl = $('#nf-dash-streak');
-      if (streakEl) {
-        streakEl.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="color:#f59e0b;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> <span>${isAr ? `سلسلة ${focusState.streakDays || 3} أيام` : `${focusState.streakDays || 3} Days Streak`}</span>`;
-      }
+      const isAr = isArLang();
       const stepsEl = $('#nf-dash-completed-steps');
       if (stepsEl && focusState.task && focusState.task.steps) {
         const done = focusState.task.steps.filter(s => s.completed).length;
-        stepsEl.textContent = isAr ? `✓ ${done} خطوات منجزة` : `✓ ${done} steps done`;
+        stepsEl.textContent = isAr ? `${done} منجزة` : `${done} done`;
       }
     }
 
-    // Bind Period Tabs (Daily / Weekly / Completed)
     const periodTabs = document.querySelectorAll('.nf-period-tab');
     periodTabs.forEach(tab => {
       tab.addEventListener('click', (e) => {
@@ -979,7 +1855,6 @@
       });
     });
 
-    // Bind Category Filter Chips
     const catChips = document.querySelectorAll('.nf-cat-chip');
     catChips.forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -991,22 +1866,178 @@
       });
     });
 
+    const deepBanner = $('#nf-dash-deep-toggle');
+    function syncDeepBanner(active) {
+      focusState.deepFocus = !!active;
+      if (deepBanner) {
+        deepBanner.classList.toggle('active', !!active);
+        deepBanner.setAttribute('aria-checked', active ? 'true' : 'false');
+      }
+      renderSessionView();
+    }
+
+    if (deepBanner) {
+      if (window.nova?.getDeepFocus) {
+        window.nova.getDeepFocus().then((res) => {
+          const active = typeof res === 'boolean' ? res : !!res?.active;
+          syncDeepBanner(active);
+        }).catch(() => {});
+      }
+
+      deepBanner.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const currentlyActive = deepBanner.classList.contains('active');
+        const nextState = !currentlyActive;
+
+        // Require an active step or text before enabling Deep Focus from the Focus tab
+        if (nextState) {
+          const hasTyped = !!(dashTaskInput && dashTaskInput.value.trim());
+          const hasPending = !!(focusState.task?.steps?.some((s) => !s.completed)) || !!sessionViewState.active;
+          if (!hasTyped && !hasPending) {
+            dashTaskInput?.focus();
+            if (typeof showToast === 'function') {
+              const ar = isArLang();
+              showToast('lock', ar ? 'حدد خطوتك الأول' : 'Add one step first', ar ? 'اكتب خطوة أو اختار مهمة قبل تفعيل التركيز العميق' : 'Write a step or add a task before enabling Deep Focus', 0, 3500);
+            }
+            return;
+          }
+          if (hasTyped) {
+            addTaskDirectly(dashTaskInput.value.trim());
+            dashTaskInput.value = '';
+          }
+        }
+
+        const result = await setDeepFocus(nextState);
+        if (!result?.ok) {
+          syncDeepBanner(currentlyActive);
+          return;
+        }
+        if (bridge?.setFeatures) {
+          bridge.setFeatures({ deepFocus: nextState });
+        }
+        if (typeof celebrate === 'function' && nextState) {
+          celebrate(['#ef4444', '#f87171', '#38bdf8']);
+        }
+      });
+    }
+
+    bridge?.onDeepFocusChanged?.((info) => {
+      const active = typeof info === 'boolean' ? info : !!info?.active;
+      syncDeepBanner(active);
+    });
+
+    window.addEventListener('island:features', (e) => {
+      if (typeof e.detail?.deepFocus === 'boolean') {
+        syncDeepBanner(e.detail.deepFocus);
+      }
+      if (e.detail?.appLang) {
+        applyFocusLang(e.detail.appLang);
+      }
+    });
+
     const origUpdateUI = updateUI;
     updateUI = function() {
       origUpdateUI();
       renderDashboardSteps();
       updateDashboardStats();
+      renderIdeasUI();
+      renderActiveViewMode();
+      requestAnimationFrame(() => placeFocusModeThumb(true));
     };
 
-    applyFocusLang(window.state?.features?.appLang || 'ar');
-    renderDashboardSteps();
-    updateDashboardStats();
+    // Expose inner actions cleanly onto window.neuroFocus hooks
+    _focusActions = {
+      startFocusSession,
+      finishFocusSession,
+      addIdea,
+      getIdeas,
+      convertIdeaToTask,
+      applyFocusLang,
+      onPrayerTime: async () => {
+        // Adhan never muted/delayed: pause active Deep Focus & running Focus session, offer post-Adhan resume
+        const snap = window.timerService?.getSnapshot?.();
+        const hadRunningSession = !!(snap && snap.activeSource === 'neurofocus' && snap.running);
+        const hadDeep = !!focusState.deepFocus;
 
-    startTimersLoop();
+        if (!hadRunningSession && !hadDeep) {
+          stopFocusAudio();
+          return;
+        }
+
+        prayerPausedState = { session: hadRunningSession, deepFocus: hadDeep };
+        stopFocusAudio();
+        if (hadRunningSession) {
+          window.timerService.pause('prayer');
+        }
+        if (hadDeep) {
+          await setDeepFocus(false, { silent: true });
+        }
+        sessionViewState.active = false;
+        if (prayerResumeBar) prayerResumeBar.hidden = false;
+        renderActiveViewMode();
+      },
+      syncTimerEvent: (detail) => {
+        if (!detail) return;
+        const snap = detail.snapshot || {};
+        if (detail.type === 'tick' || detail.type === 'start' || detail.type === 'pause' || detail.type === 'resume') {
+          if (sessionViewState.active) renderSessionView();
+          updatePomoUI();
+        } else if (detail.type === 'stop') {
+          if (detail.prevSource === 'neurofocus' && detail.reason !== 'focus-step-done' && detail.reason !== 'focus-exit') {
+            sessionViewState.active = false;
+            sessionViewState.awaitingTwoMinConfirm = false;
+            renderActiveViewMode();
+          }
+          updatePomoUI();
+        } else if (detail.type === 'complete' && detail.source === 'neurofocus') {
+          if (detail.phase === 'unstick') {
+            sessionViewState.active = true;
+            sessionViewState.awaitingTwoMinConfirm = true;
+            renderActiveViewMode();
+            const ar = isArLang();
+            if (typeof window.playScene === 'function') {
+              window.playScene({
+                who: 'nova',
+                tone: 'gold',
+                badge: ar ? 'دقيقتين عدوا' : '2 Minutes Done',
+                title: ar ? 'بداية هادئة موفقة' : 'Smooth start!',
+                sub: ar ? 'نكمّل في جلسة كاملة؟ قرارك في إيدك' : 'Continue in a full session?',
+                ms: 6000,
+              });
+            }
+          } else {
+            finishFocusSession({ completed: false });
+          }
+        }
+      },
+    };
+
+    // Sync any session restored across restart from localStorage
+    const restored = window.timerService?.getSnapshot?.();
+    if (restored && restored.active && restored.activeSource === 'neurofocus') {
+      sessionViewState = {
+        active: true,
+        awaitingTwoMinConfirm: false,
+        stepId: restored.stepId,
+        stepTitle: restored.stepTitle,
+        phase: restored.phase || 'focus',
+        startedAt: Date.now() - Math.max(0, (restored.totalSec - restored.remainingSec) * 1000),
+        hintText: '',
+        ideasAtStart: getIdeas().length,
+      };
+    }
+
+    applyFocusLang(window.state?.features?.appLang || 'ar');
     updateUI();
   }
 
-  // Pomodoro Management
+  let _focusActions = null;
+
+  window.addEventListener('hypernova:timer', (e) => {
+    _focusActions?.syncTimerEvent?.(e.detail);
+  });
+
+  // Pomodoro & Shared Timer Helpers (delegates to window.timerService — 0 private intervals)
   function formatTime(sec) {
     sec = Math.max(0, Math.floor(sec));
     const m = Math.floor(sec / 60);
@@ -1015,126 +2046,72 @@
   }
 
   function startPomodoro() {
-    focusState.pomodoro.running = true;
+    const t = focusState.task;
+    const step = t?.steps?.[t.activeStepIndex || 0];
+    if (step && _focusActions?.startFocusSession) {
+      _focusActions.startFocusSession(step, { isTwoMin: false, force: false });
+      return;
+    }
+    const workMin = Math.max(5, Number(window.state?.features?.focusMin) || focusSettings.pomodoroWork || 25);
+    window.timerService?.startSession?.({
+      source: 'neurofocus',
+      phase: 'focus',
+      minutes: workMin,
+      stepId: step?.id || null,
+      stepTitle: step?.title || '',
+      paused: false,
+      force: false,
+    });
     updatePomoUI();
   }
 
   function pausePomodoro() {
-    focusState.pomodoro.running = false;
+    window.timerService?.pause?.('neurofocus-pause');
     updatePomoUI();
   }
 
   function togglePomodoro() {
-    if (focusState.pomodoro.running) {
-      pausePomodoro();
+    const snap = window.timerService?.getSnapshot?.();
+    if (snap && snap.active && snap.activeSource === 'neurofocus') {
+      if (snap.running) pausePomodoro();
+      else window.timerService.resume();
     } else {
       startPomodoro();
     }
+    updatePomoUI();
   }
 
   function updatePomoUI() {
-    const p = focusState.pomodoro;
+    const snap = window.timerService?.getSnapshot?.() || {};
+    const rem = snap.activeSource === 'neurofocus' ? snap.remainingSec : (Math.max(5, Number(window.state?.features?.focusMin) || 25) * 60);
+    const phase = snap.phase || 'focus';
+    const running = snap.activeSource === 'neurofocus' && !!snap.running;
+
     if (pomoTime) {
-      pomoTime.textContent = formatTime(p.secondsLeft);
+      pomoTime.textContent = formatTime(Math.ceil(rem));
     }
     if (pomoBadge) {
-      pomoBadge.classList.toggle('break', p.mode === 'break');
+      pomoBadge.classList.toggle('break', phase === 'break');
       const ico = pomoBadge.querySelector('.nf-pomo-ico');
-      if (ico) ico.textContent = p.mode === 'break' ? '☕' : '⏱️';
+      if (ico) ico.innerHTML = phase === 'break' ? COFFEE_SVG : CLOCK_SVG;
     }
     if (btnPomoToggle) {
-      btnPomoToggle.textContent = p.running ? '⏸' : '▶';
-      btnPomoToggle.title = p.running ? 'إيقاف مؤقت' : 'تشغيل مؤقت بومودورو';
+      btnPomoToggle.innerHTML = running ? PAUSE_SVG : PLAY_SVG;
+      btnPomoToggle.title = running ? 'إيقاف مؤقت' : 'تشغيل المؤقت';
     }
-  }
-
-  // Master timer interval loop (Pomodoro + 2-Minute Unstick)
-  function startTimersLoop() {
-    if (pomoTimerInterval) clearInterval(pomoTimerInterval);
-    pomoTimerInterval = setInterval(() => {
-  const bridge = window.nova;
-      let stateChanged = false;
-
-      // 1. Pomodoro Timer
-      if (focusState.pomodoro && focusState.pomodoro.running) {
-        focusState.pomodoro.secondsLeft--;
-        stateChanged = true;
-
-        if (focusState.pomodoro.secondsLeft <= 0) {
-          if (focusState.pomodoro.mode === 'work') {
-            // Finished work block!
-            playSuccessChime();
-            if (typeof celebrate === 'function') celebrate(['#30d158', '#ffd479', '#0a84ff']);
-            focusState.pomodoro.mode = 'break';
-            focusState.pomodoro.secondsLeft = focusState.pomodoro.breakDuration || 300;
-            if (typeof window.playScene === 'function') {
-              window.playScene({
-                who: 'nova',
-                tone: 'gold',
-                badge: '☕ وقت استراحة!',
-                title: 'عاش يا بطل! أتممت 25 دقيقة تركيز كاملة',
-                sub: 'استريح 5 دقائق.. قوم اتحرك واشرب مايه',
-                ms: 7000
-              });
-            }
-          } else {
-            // Finished break block!
-            playUnstickChime();
-            focusState.pomodoro.mode = 'work';
-            focusState.pomodoro.secondsLeft = focusState.pomodoro.workDuration || 1500;
-            if (typeof window.playScene === 'function') {
-              window.playScene({
-                who: 'nova',
-                tone: 'blue',
-                badge: '🚀 استئناف التركيز',
-                title: 'انتهت الاستراحة!',
-                sub: 'جاهز؟ يلا نرجع نكمل خطوتنا بتركيز!',
-                ms: 6000
-              });
-            }
-          }
-        }
-        updatePomoUI();
-      }
-
-      // 2. Unstick 2-minute Timer
-      if (focusState.unstick && focusState.unstick.active) {
-        focusState.unstick.secondsLeft--;
-        stateChanged = true;
-
-        if (unstickText) {
-          unstickText.textContent = `⏳ فك الشلل (${formatTime(focusState.unstick.secondsLeft)})`;
-        }
-
-        if (focusState.unstick.secondsLeft <= 0) {
-          focusState.unstick.active = false;
-          playUnstickChime();
-          if (typeof celebrate === 'function') celebrate(['#ff9f0a', '#30d158']);
-          if (unstickText) unstickText.textContent = 'فك الشلل (دقيقتين)';
-          if (btnUnstick) btnUnstick.classList.remove('running');
-
-          if (typeof window.playScene === 'function') {
-            window.playScene({
-              who: 'nova',
-              tone: 'gold',
-              badge: '💪 دقيقتين عدوا!',
-              title: 'عاش يا بطل! كسرنا الجمود',
-              sub: 'الخطوة الأولى بدأت.. يلا نكمل الخطوة الأساسية؟',
-              ms: 6000
-            });
-          }
-        }
-      }
-
-      if (stateChanged && Math.random() < 0.1) {
-        saveState();
-      }
-    }, 1000);
+    if (unstickText && btnUnstick) {
+      const isTwoMin = snap.activeSource === 'neurofocus' && phase === 'unstick' && snap.active;
+      btnUnstick.classList.toggle('running', isTwoMin);
+      const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
+      unstickText.textContent = isTwoMin
+        ? formatTime(Math.ceil(rem))
+        : (isAr ? 'بداية سريعة (دقيقتين)' : '2-Min Quick Start');
+    }
   }
 
   // Update complete UI
   function updateUI() {
-    const hasActiveTask = !!(focusState.task && focusState.task.steps && focusState.task.steps.length > 0);
+    const hasActiveTask = !!(focusState.task && focusState.task.steps && focusState.task.steps.length > 0 && focusState.active);
     const island = $('#island');
 
     if (island) {
@@ -1158,25 +2135,30 @@
         progressText.textContent = `الخطوة ${idx + 1} من ${total} · حوالي ${step.duration || 10} دقائق`;
       }
       if (deadlineText) {
-        deadlineText.textContent = `التسليم: ${t.deadline || 'اليوم'}`;
+        deadlineText.textContent = t.deadline || 'اليوم';
       }
       if (heroText) {
         heroText.textContent = step.title;
       }
+      const stepHintEl = $('#nf-step-hint');
+      if (stepHintEl) {
+        const hint = focusState.unstick?.hintText || '';
+        stepHintEl.hidden = !hint;
+        if (hint) stepHintEl.textContent = hint;
+      }
 
-      // Render micro-checks
       if (substepsContainer) {
         substepsContainer.innerHTML = '';
         const subs = step.subSteps || [];
         if (subs.length > 0) {
           if (island) island.classList.add('has-substeps');
           let allDone = true;
-          subs.forEach((sub, sIdx) => {
+          subs.forEach((sub) => {
             if (!sub.done) allDone = false;
             const item = document.createElement('div');
             item.className = 'nf-substep-item' + (sub.done ? ' done' : '');
             item.innerHTML = `
-              <span class="nf-substep-check">${sub.done ? '✓' : ''}</span>
+              <span class="nf-substep-check">${sub.done ? '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : ''}</span>
               <span class="nf-substep-label">${esc(sub.text)}</span>
             `;
             item.addEventListener('click', (e) => {
@@ -1188,10 +2170,7 @@
             });
             substepsContainer.appendChild(item);
           });
-
-          if (btnDone) {
-            btnDone.classList.toggle('ready', allDone);
-          }
+          if (btnDone) btnDone.classList.toggle('ready', allDone);
         } else {
           if (island) island.classList.remove('has-substeps');
           if (btnDone) btnDone.classList.remove('ready');
@@ -1213,40 +2192,41 @@
 
     playSuccessChime();
     window.setNovaMood?.('celebrate', 4000);
-    window.audioHaptics?.playCrystalChime(0.22);
+    window.audioHaptics?.playCrystalChime?.(0.22);
     if (typeof celebrate === 'function') celebrate(['#30d158', '#ffd479', '#0a84ff']);
 
     if (curIdx + 1 < t.steps.length) {
       t.activeStepIndex = curIdx + 1;
+      focusState.unstick.hintText = '';
       saveState();
       updateUI();
       if (typeof positionIsland === 'function') positionIsland();
     } else {
-      // Entire assignment completed!
       const completedTask = { ...t, completedAt: Date.now() };
       focusState.history.unshift(completedTask);
-      focusState.task = null;
-      focusState.pomodoro.running = false;
+      focusState.active = false;
+      focusState.unstick.hintText = '';
+      window.timerService?.stop?.('capsule-complete');
       saveState();
       updateUI();
       if (typeof positionIsland === 'function') positionIsland();
 
-      // Nova grand celebration scene
       if (typeof window.playScene === 'function') {
         window.playScene({
           who: 'nova',
           props: ['band'],
           arms: 'up',
           tone: 'gold',
-          badge: '🎉 إنجاز أسطوري!',
-          title: 'عاش يا بطل! أنهيت المهمة كاملة',
-          sub: `أتممت: <b>${esc(completedTask.title)}</b> بنجاح باهر!`,
-          ms: 7000
+          badge: 'خطوة منجزة',
+          title: 'أنهيت كل الخطوات',
+          sub: `أتممت: <b>${esc(completedTask.title)}</b>`,
+          ms: 6500
         });
       }
     }
   }
 
+  // Non-destructive 2-Minute Unstick: preserves original step.title & step.duration
   function unstickCurrentStep() {
     if (!focusState.task) return;
     const t = focusState.task;
@@ -1256,31 +2236,34 @@
 
     playUnstickChime();
     const icebreaker = UNSTICK_ICEBREAKERS[Math.floor(Math.random() * UNSTICK_ICEBREAKERS.length)];
-    step.title = `[دقيقتين كسر جليد]: ${icebreaker}`;
-    step.duration = 2;
-    step.isUnstick = true;
-
-    // Start 2-minute unstick timer
     focusState.unstick.active = true;
-    focusState.unstick.secondsLeft = 120;
-    if (btnUnstick) btnUnstick.classList.add('running');
-    if (unstickText) unstickText.textContent = '⏳ فك الشلل (02:00)';
+    focusState.unstick.hintText = icebreaker;
+
+    window.timerService?.startSession?.({
+      source: 'neurofocus',
+      phase: 'unstick',
+      minutes: 2,
+      stepId: step.id,
+      stepTitle: step.title,
+      paused: false,
+      force: true,
+    });
 
     saveState();
     updateUI();
 
     if (typeof showToast === 'function') {
-      showToast('calc', 'فك الشلل التنفيذي', 'خطوة فيزيائية لمدة دقيقتين فقط.. ابدأ الآن!', 0, 3500);
+      const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
+      showToast('calc', isAr ? 'بداية سريعة (دقيقتين)' : '2-Min Quick Start', icebreaker, 0, 4000);
     }
   }
 
   function cancelCurrentTask() {
     if (!focusState.task) return;
-    focusState.task = null;
-    focusState.pomodoro.running = false;
+    focusState.active = false;
     focusState.unstick.active = false;
-    if (unstickText) unstickText.textContent = 'فك الشلل (دقيقتين)';
-    if (btnUnstick) btnUnstick.classList.remove('running');
+    focusState.unstick.hintText = '';
+    window.timerService?.stop?.('capsule-cancel');
     saveState();
     updateUI();
     if (typeof positionIsland === 'function') positionIsland();
@@ -1292,12 +2275,12 @@
     bridge?.setFocusMode?.(true);
     bridge?.focusInput?.(true);
     window.setNovaMood?.('warrior');
-    window.audioHaptics?.playWoodTap();
+    window.audioHaptics?.playWoodTap?.();
     if (typeof render === 'function') render();
     if (typeof positionIsland === 'function') positionIsland();
     window.dispatchEvent(new CustomEvent('island:focus', { detail: { active: true } }));
     setTimeout(() => {
-      if (!focusState.task && omniboxInput) {
+      if (!focusState.active && omniboxInput) {
         omniboxInput.focus();
       }
     }, 60);
@@ -1321,36 +2304,61 @@
     }
   }
 
-  // Toggle Deep Focus ("القوة القاهرة للتركيز")
-  function setDeepFocus(enabled) {
-    focusState.deepFocus = !!enabled;
-    saveState();
+  // Toggle Deep Focus via single IPC call with real OS status verification
+  async function setDeepFocus(enabled, { silent = false } = {}) {
+    const desired = !!enabled;
+    const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
     if (bridge?.setDeepFocus) {
-      bridge.setDeepFocus(focusState.deepFocus);
-    }
-    if (bridge?.setDeepFocus) {
-      bridge.setDeepFocus(focusState.deepFocus);
-    }
-    if (focusState.deepFocus) {
-      if (typeof window.playScene === 'function') {
-        window.playScene({
-          who: 'nova',
-          props: ['band'],
-          arms: 'fold',
-          tone: 'coral',
-          badge: '🔒 القوة القاهرة',
-          title: 'وضع التركيز العميق مفعّل!',
-          sub: 'تم حظر المتشتتات والمواقع غير الإنتاجية',
-          ms: 4500
-        });
-      } else if (typeof showToast === 'function') {
-        showToast('lock', 'القوة القاهرة للتركيز 🔒', 'وضع التركيز العميق مفعّل، تم حظر المتشتتات', 0, 4000);
+      try {
+        const res = await bridge.setDeepFocus(desired);
+        const ok = (typeof res === 'boolean') ? (res === desired || !desired) : !!res?.ok;
+        if (!ok) {
+          const errMsg = res?.error || (isAr ? 'تعذّر تفعيل التركيز العميق على هذا المنفذ' : 'Failed to toggle Deep Focus');
+          focusState.deepFocus = false;
+          saveState();
+          if (typeof showToast === 'function') {
+            showToast('alert', isAr ? 'تعذر التفعيل' : 'Deep Focus Failed', errMsg, 0, 5000);
+          }
+          return { ok: false, error: errMsg };
+        }
+        focusState.deepFocus = typeof res?.active === 'boolean' ? res.active : desired;
+      } catch (err) {
+        focusState.deepFocus = false;
+        saveState();
+        return { ok: false, error: err?.message || String(err) };
       }
     } else {
-      if (typeof showToast === 'function') {
-        showToast('done', 'إنهاء وضع القوة القاهرة', 'تم فك حظر المتشتتات', 0, 2500);
+      focusState.deepFocus = desired;
+    }
+
+    saveState();
+    const banner = $('#nf-dash-deep-toggle');
+    if (banner) {
+      banner.classList.toggle('active', focusState.deepFocus);
+      banner.setAttribute('aria-checked', focusState.deepFocus ? 'true' : 'false');
+    }
+
+    if (!silent) {
+      if (focusState.deepFocus) {
+        if (typeof window.playScene === 'function') {
+          window.playScene({
+            who: 'nova',
+            props: ['band'],
+            arms: 'fold',
+            tone: 'coral',
+            badge: isAr ? 'التركيز العميق' : 'Deep Focus',
+            title: isAr ? 'التركيز العميق مفعّل' : 'Deep Focus Enabled',
+            sub: isAr ? 'تم تفعيل حماية المشتتات أثناء هذه الجلسة' : 'Distraction blocking is active',
+            ms: 4000
+          });
+        } else if (typeof showToast === 'function') {
+          showToast('lock', isAr ? 'التركيز العميق' : 'Deep Focus', isAr ? 'تم تفعيل حماية المشتتات' : 'Distraction blocking active', 0, 3500);
+        }
+      } else if (typeof showToast === 'function') {
+        showToast('done', isAr ? 'تم إيقاف التركيز العميق' : 'Deep Focus Off', isAr ? 'تمت استعادة الوصول المعتاد' : 'Normal access restored', 0, 2500);
       }
     }
+    return { ok: true, active: focusState.deepFocus };
   }
 
   let lastDistractionToast = 0;
@@ -1358,22 +2366,24 @@
     const now = Date.now();
     if (now - lastDistractionToast < 8000) return;
     lastDistractionToast = now;
+    const isAr = (window.state?.features?.appLang || 'ar') === 'ar';
     if (typeof window.playScene === 'function') {
       window.playScene({
         who: 'nova',
         tone: 'coral',
-        badge: '⚠️ تشتت ملحوظ!',
-        title: 'وضع القوة القاهرة نشط!',
-        sub: `تم رصد: <bdi dir="ltr"><b>${esc(appTitle.slice(0, 30))}</b></bdi>.. ارجع لخطوتك الحالية!`,
+        badge: isAr ? 'تشتت ملحوظ' : 'Distraction Paused',
+        title: isAr ? 'التركيز العميق نشط' : 'Deep Focus Active',
+        sub: isAr
+          ? `تم تصغير <bdi dir="ltr"><b>${esc(appTitle.slice(0, 30))}</b></bdi>.. يمكنك المتابعة على خطوتك الآن`
+          : `Minimized <bdi dir="ltr"><b>${esc(appTitle.slice(0, 30))}</b></bdi>.. ready to return to your step`,
         ms: 5000,
-        lang: 'ar'
+        lang: isAr ? 'ar' : 'en'
       });
     } else if (typeof showToast === 'function') {
-      showToast('lock', '⚠️ تشتت ملحوظ!', 'وضع القوة القاهرة نشط.. ارجع لخطوتك الآن', 0, 4000);
+      showToast('lock', isAr ? 'التركيز العميق نشط' : 'Deep Focus Active', isAr ? 'تم إرجاع نافذة المشتت لتسهيل الرجوع لخطوتك' : 'Minimized distracting app', 0, 3500);
     }
   }
 
-  // Global window exposure
   window.neuroFocus = {
     show: showFocusMode,
     hide: hideFocusMode,
@@ -1384,6 +2394,12 @@
     cancel: cancelCurrentTask,
     togglePomodoro,
     setDeepFocus,
+    startStep: (step, opts) => _focusActions?.startFocusSession?.(step, opts),
+    onPrayerTime: () => _focusActions?.onPrayerTime?.(),
+    addIdea: (text) => _focusActions?.addIdea?.(text),
+    getIdeas: () => (_focusActions?.getIdeas?.() || []),
+    convertIdeaToTask: (id) => _focusActions?.convertIdeaToTask?.(id),
+    applyLang: (lang) => _focusActions?.applyFocusLang?.(lang),
     get state() { return focusState; },
     get settings() { return focusSettings; },
     updateSettings(cfg) {
@@ -1392,68 +2408,18 @@
     }
   };
 
-  // Listen for escape across window when in focus mode
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.focusMode) {
       hideFocusMode();
     }
   });
 
-  // Load state and setup
   loadState();
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       initUI();
-      // Manual activation only
-      // setTimeout(showFocusMode, 400);
     });
   } else {
     initUI();
-    // Manual activation only
-      // setTimeout(showFocusMode, 400);
   }
 })();
-
-    // Wire the prominent Deep Focus banner in #v-focus
-    const deepBanner = $('#nf-dash-deep-toggle');
-    if (deepBanner) {
-      function syncDeepBanner(active) {
-        deepBanner.classList.toggle('active', !!active);
-        deepBanner.setAttribute('aria-checked', active ? 'true' : 'false');
-        const sub = deepBanner.querySelector('.nf-deep-sub');
-        if (sub) {
-          sub.textContent = active ? 'مفعّل الآن 🎯 (يتم حظر وتصغير المشتتات)' : 'حظر المشتتات والبرامج تلقائياً';
-        }
-      }
-
-      // Read current state from features or IPC
-      if (window.nova?.getDeepFocus) {
-        window.nova.getDeepFocus().then(syncDeepBanner);
-      }
-
-      deepBanner.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const currentlyActive = deepBanner.classList.contains('active');
-        const nextState = !currentlyActive;
-        syncDeepBanner(nextState);
-
-        if (window.nova?.setDeepFocus) {
-          await window.nova.setDeepFocus(nextState);
-        }
-        if (window.bridge?.setFeatures) {
-          window.bridge.setFeatures({ deepFocus: nextState });
-        }
-        if (typeof celebrate === 'function' && nextState) {
-          celebrate(['#ef4444', '#f87171', '#38bdf8']);
-        }
-      });
-
-      window.addEventListener('island:features', (e) => {
-        if (typeof e.detail?.deepFocus === 'boolean') {
-          syncDeepBanner(e.detail.deepFocus);
-        }
-        if (e.detail?.appLang) {
-          if (typeof applyFocusLang === 'function') applyFocusLang(e.detail.appLang); else if (typeof window.applyFocusLang === 'function') window.applyFocusLang(e.detail.appLang);
-        }
-      });
-    }
